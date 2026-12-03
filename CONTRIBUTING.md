@@ -50,7 +50,8 @@ pnpm install
 
 All six pass before a pull request is merged, and CI runs them on Node 22 and 24.
 
-To run Cast from source, without a build: `node src/cli.ts help`.
+To run Cast from source, without a build: `node src/cli.ts help`. Once per clone, `git config core.hooksPath
+scripts/hooks` checks each commit message for reserved names before the commit exists.
 
 ## House rules
 
