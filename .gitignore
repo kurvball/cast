@@ -5,3 +5,6 @@ coverage/
 .astro/
 docs/dist/
 .claude/worktrees/
+docs/src/content/docs/reference/cli.md
+docs/src/content/docs/reference/json.md
+docs/src/content/docs/changelog.md

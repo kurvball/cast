@@ -1,0 +1,42 @@
+---
+title: Overview
+description: Cast gives every agent one versioned definition of what it is told, and renders it exactly for the engine that runs it.
+---
+
+Cast gives every agent one versioned definition of what it is told, and renders it exactly for whichever engine runs
+it: the Claude Code CLI, the Messages API, or a fake engine for tests. It runs nothing itself: no agent loop, no model
+call, no tool, no budget.
+
+## Why
+
+A product that runs agents puts together what each one is told: who it is, how the product around it works, the rules,
+what it knows about the project, the task, the tools it may use and the shape of the answer. Most products concatenate
+string constants for this, and state some of it twice: once in the brief, again in a tool's description. Then nobody
+can say which instructions a session got, a fragment that changes quietly changes several agents at once, and tests
+assert sentences.
+
+Cast keeps that structure in one place, a **role**, and renders it into each engine's own form, byte for byte, with a
+hash of what it rendered.
+
+## What it does
+
+- **Render** a role for the Claude Code CLI (the first message and the arguments), the Messages API (the request
+  body), or the fake engine.
+- **Hash** every role, every section and every rendering, so a product can say which instructions a run was given.
+- **Check** roles without running them: the protocol and the tool list can't drift apart.
+- **Validate** an answer against a role's contract.
+- **Fake** a run, step by step, so tests never call a model.
+
+The command is `rolecast`. [Get started](/get-started/) says how to install it.
+
+## Status
+
+Cast is being built in phases toward 1.0.0. This version holds the project's bar: its licence, its rules, its release
+pipeline and these docs. The library and the commands arrive in 0.2.0 and 0.3.0. The [changelog](/changelog/) says
+what each version holds.
+
+## Beside Ashlar and Rehearse
+
+[Ashlar](https://github.com/kurvball/ashlar) says what is true of an area of the code, and fills a role's knowledge.
+Rehearse compares a change's head with its base, and can read what Cast renders. Cast says what an agent is told. None
+of the three requires another; only JSON crosses between them.
