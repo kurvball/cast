@@ -4,6 +4,10 @@ on:
   push:
     branches: [main, 'release/*']
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Version Packages PR, or release
@@ -51,10 +55,11 @@ jobs:
       - name: Run CI and the name check on the Version Packages PR
         if: steps.changesets.outputs.pr-number != ''
         run: |
-          gh workflow run ci.yml --ref "changeset-release/${{ github.ref_name }}"
-          gh workflow run names.yml --ref "changeset-release/${{ github.ref_name }}"
+          gh workflow run ci.yml --ref "changeset-release/$BRANCH"
+          gh workflow run names.yml --ref "changeset-release/$BRANCH"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
 
   docs:
     name: Docs

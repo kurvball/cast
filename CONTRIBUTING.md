@@ -42,7 +42,7 @@ pnpm install
 | Command           | What it does                                                                                                              |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm build`      | Builds `dist/`: JavaScript and type declarations.                                                                         |
-| `pnpm test`       | Runs the tests with Vitest, one worker. No test calls a model: they run on Cast's fake engine.                            |
+| `pnpm test`       | Runs the tests with Vitest, one worker. No test calls a model; from 0.3.0 they run roles on Cast's fake engine.           |
 | `pnpm lint`       | Checks no file uses a reserved private name and no Ashlar baseline exists, then runs Prettier, oxlint and `ashlar check`. |
 | `pnpm typecheck`  | Runs `tsc --noEmit`.                                                                                                      |
 | `pnpm smoke`      | Packs Cast, installs the tarball in a fresh project and runs `rolecast` there.                                            |
@@ -50,8 +50,8 @@ pnpm install
 
 All six pass before a pull request is merged, and CI runs them on Node 22 and 24.
 
-To run Cast from source, without a build: `node src/cli.ts help`. Once per clone, `git config core.hooksPath
-scripts/hooks` checks each commit message for reserved names before the commit exists.
+To run Cast from source, without a build: `node src/cli.ts help`. `pnpm install` also points Git at `scripts/hooks`,
+whose `commit-msg` hook checks each commit message for reserved names before the commit exists.
 
 ## House rules
 
@@ -70,8 +70,8 @@ name, or write a test that shows what it does. The reason for a change goes in i
 
 A rendering is compared byte for byte by the products that use it. A change to what any target renders, even a space
 or the order of two keys, changes every hash a product has kept, so it is a breaking change unless it fixes a rendering
-that was wrong. Golden files in the tests hold every rendering; update them only on purpose, and say so in the
-changeset.
+that was wrong. From 0.2.0, golden files in the tests hold every rendering; update them only on purpose, and say so in
+the changeset.
 
 ### No private names
 

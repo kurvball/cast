@@ -7,9 +7,9 @@ before it stops getting them.
 
 ## Reporting a vulnerability
 
-Report it privately through GitHub: on the repository's **Security** tab, choose **Report a vulnerability**. Don't open
-a public issue, a pull request or a discussion for it. If GitHub's private reporting isn't available to you, write to
-[oss@kurvball.ca](mailto:oss@kurvball.ca).
+Write to [oss@kurvball.ca](mailto:oss@kurvball.ca), or, once the repository is public, report it privately through
+GitHub: on the **Security** tab, choose **Report a vulnerability**. Don't open a public issue, a pull request or a
+discussion for it.
 
 Say:
 

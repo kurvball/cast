@@ -34,8 +34,10 @@ jobs:
         run: node scripts/private-names.ts
       - run: pnpm install --frozen-lockfile
       - name: A changeset for every change
-        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/')
-        run: pnpm exec changeset status --since=origin/${{ github.base_ref }}
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'changeset-release/') && github.event.pull_request.user.login != 'dependabot[bot]'
+        run: pnpm exec changeset status --since="origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
