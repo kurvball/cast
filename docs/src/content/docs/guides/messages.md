@@ -2,6 +2,8 @@
 title: Render for the Messages API
 description: What the messages rendering holds, key by key, and how to fit it to a product that builds its own request.
 type: guides
+sidebar:
+  order: 2
 ---
 
 `render(role, input, 'messages')` returns a `request` and a `body`, and sends neither.

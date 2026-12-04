@@ -40,7 +40,14 @@ function smoke(): void {
     );
     must('npm', ['install', '--no-audit', '--no-fund', '--no-package-lock', join(work, tarball)], project);
     const installed = join(project, 'node_modules', '@kurvball', 'cast');
-    for (const file of ['dist/cli.js', 'dist/index.js', 'dist/index.d.ts', 'LICENSE', 'README.md']) {
+    for (const file of [
+      'dist/cli.js',
+      'dist/index.js',
+      'dist/index.d.ts',
+      'LICENSE',
+      'README.md',
+      'skill/cast/SKILL.md',
+    ]) {
       assert.ok(existsSync(join(installed, file)), `the package has no ${file}`);
     }
     const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };

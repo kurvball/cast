@@ -67,7 +67,7 @@ const saveNotes = tool({
 <Since v="0.2.0" />
 
 `render(role, input, target, options?)`. The role for one engine, sent nowhere. `target` is `'messages'` (since 0.2.0),
-or `'claude-code'` or `'fake'` (unreleased). `options` holds one object per target.
+or `'claude-code'` or `'fake'` (since 0.3.0). `options` holds one object per target.
 
 ```ts title="src/send.ts"
 const { body, hash } = render(notes, { version: '2.4.0', changes: [] }, 'messages');
@@ -124,7 +124,7 @@ for (const { name, description, inputSchema } of toolsOf(notes)) server.tool(nam
 
 ## readLock, writeLock, lockStateOf
 
-<Since v="0.2.0" />
+<Since v="0.3.0" />
 
 The lock file, `cast.lock.json`: read it, write it, and tell a role's state against it (`locked`, `new`, `raised`,
 `unraised` or `lowered`).
@@ -154,3 +154,102 @@ Cast's version (since 0.1.0).
 ```ts title="cast.config.ts"
 export default defineConfig({ roles: ['roles/*.ts'] });
 ```
+
+## PARTS, STABILITIES, isRole
+
+<Since v="0.2.0" />
+
+The five parts and the three stabilities a section takes, as lists, and a test that a value is a role. A loader that
+finds roles among a module's exports uses `isRole`.
+
+```ts title="src/roles.ts"
+const roles = Object.values(await import('./roles/notes.ts')).filter(isRole);
+```
+
+## lockText
+
+<Since v="0.3.0" />
+
+`lockText(roles)`: the text `writeLock` writes for those roles, for a product that keeps its lock somewhere else.
+
+```ts title="src/lock.ts"
+await store.put('cast.lock.json', lockText([notes, reviewer]));
+```
+
+## mentions, refusedKeywords
+
+<Since v="0.3.0" />
+
+Two of `check`'s readers. `mentions(text, name)` says whether a text names a tool the way `check` reads it.
+`refusedKeywords(schema)` lists what a JSON Schema holds that the Messages API refuses, each with its path.
+
+```ts title="src/schema.ts"
+const refused = refusedKeywords(contract.schema);
+```
+
+## TARGETS
+
+<Since v="0.2.0" />
+
+The targets `render` takes, as a list: `['claude-code', 'messages', 'fake']`.
+
+```ts title="src/targets.ts"
+const target = TARGETS.find((each) => each === process.argv[2]) ?? 'claude-code';
+```
+
+## Types
+
+Every type the package exports, for code that holds a role, a rendering or a result. The table lists them; your
+editor shows each one's fields.
+
+| Type                  | For                   | Added in            |
+| --------------------- | --------------------- | ------------------- |
+| `Role`                | Roles                 | <Since v="0.2.0" /> |
+| `RoleSpec`            | Roles                 | <Since v="0.2.0" /> |
+| `Told`                | Roles                 | <Since v="0.2.0" /> |
+| `Section`             | Roles                 | <Since v="0.2.0" /> |
+| `Group`               | Roles                 | <Since v="0.2.0" /> |
+| `SectionOptions`      | Roles                 | <Since v="0.2.0" /> |
+| `Part`                | Roles                 | <Since v="0.2.0" /> |
+| `Stability`           | Roles                 | <Since v="0.2.0" /> |
+| `Write`               | Roles                 | <Since v="0.2.0" /> |
+| `Example`             | Roles                 | <Since v="0.2.0" /> |
+| `Tool`                | Roles                 | <Since v="0.2.0" /> |
+| `Contract`            | Roles                 | <Since v="0.2.0" /> |
+| `Defaults`            | Roles                 | <Since v="0.2.0" /> |
+| `Native`              | Roles                 | <Since v="0.2.0" /> |
+| `ClaudeCodeNative`    | Roles                 | <Since v="0.2.0" /> |
+| `RoleRef`             | Roles                 | <Since v="0.2.0" /> |
+| `SectionRef`          | Roles                 | <Since v="0.2.0" /> |
+| `Target`              | Renderings            | <Since v="0.2.0" /> |
+| `Rendering`           | Renderings            | <Since v="0.2.0" /> |
+| `RenderOptions`       | Renderings            | <Since v="0.2.0" /> |
+| `MessagesOptions`     | Renderings            | <Since v="0.2.0" /> |
+| `MessagesRendering`   | Renderings            | <Since v="0.2.0" /> |
+| `ClaudeCodeOptions`   | Renderings            | <Since v="0.3.0" /> |
+| `ClaudeCodeRendering` | Renderings            | <Since v="0.3.0" /> |
+| `Launch`              | Renderings            | <Since v="0.3.0" /> |
+| `SystemPromptMode`    | Renderings            | <Since v="0.3.0" /> |
+| `FakeOptions`         | Renderings            | <Since v="0.3.0" /> |
+| `FakeRendering`       | Renderings            | <Since v="0.3.0" /> |
+| `FakeTool`            | Renderings            | <Since v="0.3.0" /> |
+| `Validation`          | Answers and fake runs | <Since v="0.2.0" /> |
+| `Failure`             | Answers and fake runs | <Since v="0.2.0" /> |
+| `FailureCode`         | Answers and fake runs | <Since v="0.2.0" /> |
+| `FakeScript`          | Answers and fake runs | <Since v="0.3.0" /> |
+| `FakeStep`            | Answers and fake runs | <Since v="0.3.0" /> |
+| `Play`                | Answers and fake runs | <Since v="0.3.0" /> |
+| `PlayedStep`          | Answers and fake runs | <Since v="0.3.0" /> |
+| `RunRecord`           | Answers and fake runs | <Since v="0.3.0" /> |
+| `CheckOptions`        | Check and the lock    | <Since v="0.3.0" /> |
+| `CheckResult`         | Check and the lock    | <Since v="0.3.0" /> |
+| `RoleCheck`           | Check and the lock    | <Since v="0.3.0" /> |
+| `Finding`             | Check and the lock    | <Since v="0.3.0" /> |
+| `IgnoredToolName`     | Check and the lock    | <Since v="0.4.0" /> |
+| `Ignored`             | Check and the lock    | <Since v="0.4.0" /> |
+| `Lock`                | Check and the lock    | <Since v="0.3.0" /> |
+| `LockEntry`           | Check and the lock    | <Since v="0.3.0" /> |
+| `LockState`           | Check and the lock    | <Since v="0.3.0" /> |
+| `CastConfig`          | Config and JSON       | <Since v="0.2.0" /> |
+| `JsonValue`           | Config and JSON       | <Since v="0.2.0" /> |
+| `JsonObject`          | Config and JSON       | <Since v="0.2.0" /> |

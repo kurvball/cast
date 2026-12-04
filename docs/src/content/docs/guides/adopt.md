@@ -2,6 +2,8 @@
 title: Adopt Cast
 description: How a product moves its existing prompt builders onto Cast without changing a byte of what its agents are told.
 type: guides
+sidebar:
+  order: 9
 ---
 
 A product that already briefs agents can move to Cast one role at a time, and prove each move changed
@@ -13,4 +15,5 @@ nothing:
 4. Run `rolecast check` at the product's gate, so the protocol and the tools can't drift apart again.
 
 Cast's own proofs follow these steps: Kurvball's idea pre-fill matches byte for byte from 0.2.0, and a private harness's
-briefs from 0.3.0. This guide gets its full steps in 1.0.0.
+briefs from 0.3.0. [Prove a move byte for byte](/guides/prove/) says how to capture, compare and take every branch both
+ways.

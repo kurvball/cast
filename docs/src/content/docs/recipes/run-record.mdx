@@ -1,0 +1,20 @@
+---
+title: Write a run record for a real run
+description: Record a real agent run in the content-free shape Cast's run schema describes, with the hashes that say what it was told.
+type: recipes
+sidebar:
+  order: 3
+---
+
+import { Code } from '@astrojs/starlight/components';
+import recorded from '../../../../samples/recipes/src/run-record.ts?raw';
+
+You want each real run in your product's store to say which role, version and rendering it was given, with no text in
+it.
+
+The following module renders the `notes` role for a run, then builds the record your product writes when the run ends.
+The schema ships in the package.
+
+<Code code={recorded} lang="ts" title="src/run-record.ts" />
+
+A test validates this record against `run.schema.json`. The [JSON contract](/reference/json/) lists every field.

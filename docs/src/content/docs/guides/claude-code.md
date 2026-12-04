@@ -2,6 +2,8 @@
 title: Render for Claude Code
 description: The first message and the arguments a product starts the claude command with, from one role.
 type: guides
+sidebar:
+  order: 3
 ---
 
 `render(role, input, 'claude-code', options)` returns what a product needs to start an interactive `claude` session,

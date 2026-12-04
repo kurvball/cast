@@ -2,6 +2,8 @@
 title: Test with the fake engine
 description: Play a scripted run against a role, with no model, and get the same run record every time.
 type: guides
+sidebar:
+  order: 4
 ---
 
 The fake engine plays a **fake script** against a role: tool calls, then an answer or a failure. It calls no model and

@@ -9,9 +9,10 @@ call, no tool, no budget.
 
 ## Status
 
-Cast is being built in phases toward 1.0.0, as [docs/plans/v1.md](docs/plans/v1.md) says. 0.3.0 holds roles, their
-renderings for Claude Code, the Messages API and a fake engine, hashes and the lock, and `rolecast list`, `render`,
-`check`, `validate` and `play`.
+Cast 1.0 holds roles, their renderings for Claude Code, the Messages API and a fake engine, hashes and the lock, and
+`rolecast list`, `render`, `check`, `validate` and `play`. Before 1.0, it was proved against two products' own code:
+every request one sends and every first message the other's 13 agents get, each branch taken both ways, byte for
+byte. [docs/plans/v1.md](docs/plans/v1.md) is how it was built.
 
 ## An example
 
