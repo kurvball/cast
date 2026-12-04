@@ -88,7 +88,7 @@ const { ok, failures } = validate(notes, '{"notes": "## Added"}');
 
 ## play, readScript
 
-<Since v="unreleased" />
+<Since v="0.3.0" />
 
 `play(role, input, readScript(json), options?): Play`. Plays a fake script on the fake engine, and returns each step,
 how the run ended, and its run record.
@@ -101,7 +101,7 @@ See also [Test with the fake engine](/guides/fake/).
 
 ## checkRoles
 
-<Since v="unreleased" />
+<Since v="0.3.0" />
 
 `checkRoles(roles, lock, options?): CheckResult`. What `rolecast check` runs, as a function: each role's findings.
 
@@ -111,7 +111,7 @@ const result = checkRoles([{ role: notes, file: 'roles/notes.ts' }], readLock('c
 
 ## toolsOf
 
-<Since v="unreleased" />
+<Since v="0.3.0" />
 
 `toolsOf(role)`. The role's tools as `{name, description, inputSchema}`, for the MCP server that serves them.
 

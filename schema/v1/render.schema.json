@@ -41,7 +41,7 @@
     "firstMessage": {
       "description": "claude-code: the first message, the last argument after --.",
       "type": "string",
-      "x-added-in": "unreleased"
+      "x-added-in": "0.3.0"
     },
     "systemPrompt": {
       "description": "claude-code, when asked: the fixed and per-project sections, for --append-system-prompt or --system-prompt.",
@@ -55,7 +55,7 @@
           "type": "string"
         }
       },
-      "x-added-in": "unreleased"
+      "x-added-in": "0.3.0"
     },
     "args": {
       "description": "claude-code: the arguments for claude, from the first flag to the message.",
@@ -63,7 +63,7 @@
       "items": {
         "type": "string"
       },
-      "x-added-in": "unreleased"
+      "x-added-in": "0.3.0"
     },
     "text": {
       "description": "fake: the fixed and per-project text, and the per-run text.",
@@ -77,7 +77,7 @@
           "type": ["string", "null"]
         }
       },
-      "x-added-in": "unreleased"
+      "x-added-in": "0.3.0"
     },
     "tools": {
       "description": "fake: each tool's name and input schema.",
@@ -86,22 +86,22 @@
         "type": "object",
         "required": ["name", "inputSchema"]
       },
-      "x-added-in": "unreleased"
+      "x-added-in": "0.3.0"
     },
     "contract": {
       "description": "fake: the role's contract.",
       "type": "object",
-      "x-added-in": "unreleased"
+      "x-added-in": "0.3.0"
     },
     "model": {
       "description": "fake: the model, if the role or the options give one.",
       "type": ["string", "null"],
-      "x-added-in": "unreleased"
+      "x-added-in": "0.3.0"
     },
     "effort": {
       "description": "fake: the effort, if the role or the options give one.",
       "type": ["string", "null"],
-      "x-added-in": "unreleased"
+      "x-added-in": "0.3.0"
     }
   },
   "allOf": [

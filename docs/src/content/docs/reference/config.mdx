@@ -42,7 +42,7 @@ export default defineConfig({ roles: ['roles/*.ts'], lock: 'agents/cast.lock.jso
 
 ## check.tools
 
-<Since v="unreleased" />
+<Since v="0.3.0" />
 
 A list of every tool name your product runs. Default none. `rolecast check` then fails a role whose text names one of
 them that the role doesn't declare, even when no other role declares it.
@@ -53,7 +53,7 @@ export default defineConfig({ roles: ['roles/*.ts'], check: { tools: ['deploy_ap
 
 ## check.ignoreToolNames
 
-<Since v="unreleased" />
+<Since v="0.3.0" />
 
 A list of tool names `check` never looks for in text, or a list per role id, with `*` for every role. Default none. Use
 it for a tool whose name is also an ordinary word in a role's prompts.

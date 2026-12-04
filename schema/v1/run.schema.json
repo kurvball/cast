@@ -3,7 +3,7 @@
   "$id": "https://kurvball.github.io/cast/schema/v1/run.schema.json",
   "title": "A run record",
   "description": "One agent run, content-free: which role and rendering, which engine and model, when, how much, which tools, and how it ended. Each product writes it to its own store.",
-  "x-added-in": "unreleased",
+  "x-added-in": "0.3.0",
   "type": "object",
   "required": [
     "v",
