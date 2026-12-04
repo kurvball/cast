@@ -1,6 +1,6 @@
 ---
 name: cast
-description: Use in a project with a cast.config.ts, or when asked to write, change, render, check or test what an agent is told (its role, brief, system prompt, first message, tools or output contract) for Claude Code or the Messages API. Teaches Cast's roles, its rolecast command, its renderings and how to prove a change to a role.
+description: Use in a project with a cast.config.ts, or when asked to write, change, render, check or test what an agent is told (its role, brief, system prompt, first message, tools or output contract) for Claude Code, Claude's Agent SDK or the Messages API. Teaches Cast's roles, its rolecast command and MCP server, its renderings and how to prove a change to a role.
 ---
 
 # Cast
@@ -10,6 +10,11 @@ Claude Code CLI (`claude-code`), Claude's Agent SDK (`agent-sdk`, the prompt and
 Messages API (`messages`), or a fake engine for tests (`fake`). It runs nothing.
 The command is `rolecast`, never `cast` (that name belongs to other tools). Every command takes `--json` and prints one
 object whose schema is in `@kurvball/cast/schema/v1/`. Read the JSON, not the words.
+
+Each step below works two ways, with the same answer. When the `rolecast` MCP server is there (`rolecast mcp`), call its
+tool: `list`, `render`, `check`, `validate` or `play`, with the command's options as arguments (`--target` is
+`target`). When it isn't, run the command with `--json`. A tool answers with the command's JSON object; a finding, such
+as a check that fails, is the answer with `ok: false`, and an error is only a refusal.
 
 ## 1. Look before you change a role
 

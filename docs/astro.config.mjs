@@ -87,6 +87,7 @@ export default defineConfig({
                 { label: 'Config file', link: '/reference/config/' },
                 { label: 'JSON contract', link: '/reference/json/' },
                 { label: 'Library API', link: '/reference/library/' },
+                { label: 'MCP server', link: '/reference/mcp/' },
                 { label: 'Versions and releases', link: '/reference/versioning/' },
               ],
             },

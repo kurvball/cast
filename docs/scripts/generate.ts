@@ -230,6 +230,11 @@ function publishSchemas(): void {
 }
 
 publishSchemas();
+mkdirSync(fileURLToPath(new URL('../public/', import.meta.url)), { recursive: true });
+copyFileSync(
+  join(ROOT, 'skill', 'cast', 'SKILL.md'),
+  fileURLToPath(new URL('../public/SKILL.md', import.meta.url)),
+);
 page(
   {
     path: 'reference/cli.mdx',
