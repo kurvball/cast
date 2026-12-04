@@ -30,6 +30,7 @@ export {
 } from './role.ts';
 export { defineConfig, type CastConfig } from './config.ts';
 export { render, TARGETS, type RenderOptions, type Rendering, type Target } from './render.ts';
+export { toldLink, type ToldLink } from './told-link.ts';
 export type { MessagesOptions, MessagesRendering } from './targets/messages.ts';
 export type {
   ClaudeCodeOptions,

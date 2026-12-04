@@ -39,8 +39,10 @@ A run record holds what a run did, and none of what was said:
 - how it ended, answered, failed or cancelled, and why it failed.
 
 It holds hashes and names, never text, so you can keep it, compare two of them, and send it to a tool that compares
-runs, without keeping a transcript. The rendering's hash says whether two runs started from the same text; to read that
-text, render the role again with the run's input, and the hashes match.
+runs, without keeping a transcript. A run record of your own, or one several tools share, keeps the same link to what
+the agent was told: `toldLink(rendering)` gives the role's id, version and hash, the rendering's hash and the target.
+The rendering's hash says whether two runs started from the same text; to read that text, render the role again with the
+run's input, and the hashes match.
 
 ## What none of them do
 
