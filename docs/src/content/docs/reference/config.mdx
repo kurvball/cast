@@ -1,0 +1,77 @@
+---
+title: Config file
+description: What cast.config.ts holds, each key with its type, default and the version it arrived in, and how rolecast finds it.
+type: reference
+---
+
+import Since from '../../../components/Since.astro';
+
+`rolecast` looks for `cast.config.ts` (or `.mts`, `.js`, `.mjs`) in the folder it runs in, then in each folder above.
+A key Cast doesn't read, or a value of the wrong type, gets one line saying which and what is wrong.
+
+```ts title="cast.config.ts"
+import { defineConfig } from '@kurvball/cast';
+
+export default defineConfig({
+  roles: ['roles/*.ts'],
+  lock: 'cast.lock.json',
+  check: { tools: ['deploy_app'], ignoreToolNames: ['wait_here'] },
+});
+```
+
+## roles
+
+<Since v="0.2.0" />
+
+A list of role modules or glob patterns, from the config's folder. No default: it is required. Every role a module
+exports is a role, and two roles with one id are refused.
+
+```ts title="cast.config.ts"
+export default defineConfig({ roles: ['roles/*.ts', 'src/agents/reviewer.ts'] });
+```
+
+## lock
+
+<Since v="0.2.0" />
+
+Text, the path of the lock file. Default `cast.lock.json`.
+
+```ts title="cast.config.ts"
+export default defineConfig({ roles: ['roles/*.ts'], lock: 'agents/cast.lock.json' });
+```
+
+## check.tools
+
+<Since v="unreleased" />
+
+A list of every tool name your product runs. Default none. `rolecast check` then fails a role whose text names one of
+them that the role doesn't declare, even when no other role declares it.
+
+```ts title="cast.config.ts"
+export default defineConfig({ roles: ['roles/*.ts'], check: { tools: ['deploy_app', 'open_ticket'] } });
+```
+
+## check.ignoreToolNames
+
+<Since v="unreleased" />
+
+A list of tool names `check` never looks for in text, or a list per role id, with `*` for every role. Default none. Use
+it for a tool whose name is also an ordinary word in a role's prompts.
+
+```ts title="cast.config.ts"
+export default defineConfig({
+  roles: ['roles/*.ts'],
+  check: { ignoreToolNames: { '*': ['wait_here'], reviewer: ['approve'] } },
+});
+```
+
+## TypeScript that Node can't strip
+
+Node 22.18 strips the types of plain TypeScript. A project whose TypeScript it can't strip (parameter properties,
+enums, `./x.js` imports of `.ts` files) runs `rolecast` with its own loader, through Node's own option.
+
+```sh title="Terminal"
+NODE_OPTIONS='--import tsx' pnpm exec rolecast list
+```
+
+Or its config names built role modules, such as `dist/roles/*.js`.

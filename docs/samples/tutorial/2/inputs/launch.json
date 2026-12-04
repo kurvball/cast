@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "input": { "version": "2.4.1", "changes": ["The board loads twice as fast"] },
+  "options": {
+    "claude-code": {
+      "launch": {
+        "settings": "/tmp/notes-session/settings.json",
+        "toolServerConfig": "/tmp/notes-session/notes.mcp.json"
+      }
+    }
+  }
+}

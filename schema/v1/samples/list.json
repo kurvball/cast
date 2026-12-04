@@ -2,9 +2,20 @@
   "v": 1,
   "roles": [
     {
+      "id": "developer",
+      "version": 1,
+      "hash": "bb0892c66a9cc427d6cf57ee98d8c27ba6d39b81f19857ee759ab29c9b84d0a4",
+      "file": "roles/developer.ts",
+      "lock": "new",
+      "parts": ["identity", "knowledge", "protocol", "task", "rules"],
+      "tools": ["share_plan", "raise_question", "hand_in"],
+      "contract": "tool",
+      "examples": ["a first try", "sent back"]
+    },
+    {
       "id": "idea-summary",
       "version": 1,
-      "hash": "bbe13ff1b6436b68d1fa885bdb78e5e15dc24cf9ecb8bbb1248db7c59a91f94c",
+      "hash": "7a813e048579987308394b7b4eab5c4d474acb5132c61ab03bf8491600cceb7b",
       "file": "roles/idea-summary.ts",
       "lock": "new",
       "parts": ["identity", "protocol", "rules", "task"],

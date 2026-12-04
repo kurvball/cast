@@ -1,6 +1,7 @@
 ---
 title: Hashes and versions
 description: What each hash Cast computes covers, what it can't see, and how the lock ties a role's hash to its version.
+type: concepts
 ---
 
 Every hash is SHA-256, in lowercase hex: over a text's UTF-8 bytes, over exact JSON bytes, or over canonical JSON (keys
@@ -40,4 +41,4 @@ every word.
 | `unraised` | The hash changed and the version didn't: raise it |
 | `lowered`  | An older version than the lock's                  |
 
-From 0.3.0, `rolecast check` fails on `unraised`, and `rolecast check --lock` writes the lock.
+`rolecast check` fails on `unraised` and `lowered`, and `rolecast check --lock` writes the lock when nothing fails.

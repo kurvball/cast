@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kurvball.github.io/cast/schema/v1/check.schema.json",
+  "title": "rolecast check --json",
+  "description": "Every role checked without a model: errors fail it (exit 1), warnings are listed.",
+  "x-added-in": "unreleased",
+  "type": "object",
+  "required": ["v", "ok", "errors", "warnings", "roles", "lock"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "errors": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "warnings": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "lock": {
+      "description": "The lock file written, with --lock and nothing failing; else null.",
+      "type": ["string", "null"]
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "hash", "file", "lock", "findings"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "hash": {
+            "$ref": "common.schema.json#/$defs/hash"
+          },
+          "file": {
+            "type": "string"
+          },
+          "lock": {
+            "enum": ["locked", "new", "raised", "unraised", "lowered"]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["rule", "level", "says"],
+              "properties": {
+                "rule": {
+                  "description": "Errors: undeclared-tool, contract-tool, no-example, unstable, renders-nowhere, refused-keyword (a warning for a role that never renders for the Messages API), unraised, lowered. Warnings: unnamed-tool (the contract's own tool), outside-text, order, provider-schema.",
+                  "enum": [
+                    "contract-tool",
+                    "lowered",
+                    "no-example",
+                    "order",
+                    "outside-text",
+                    "provider-schema",
+                    "refused-keyword",
+                    "renders-nowhere",
+                    "undeclared-tool",
+                    "unnamed-tool",
+                    "unraised",
+                    "unstable"
+                  ]
+                },
+                "level": {
+                  "enum": ["error", "warning"]
+                },
+                "says": {
+                  "type": "string"
+                },
+                "tool": {
+                  "description": "The tool the finding is about.",
+                  "type": "string"
+                },
+                "section": {
+                  "description": "The section the finding is about.",
+                  "type": "string"
+                },
+                "example": {
+                  "description": "The example whose rendering showed it.",
+                  "type": "string"
+                },
+                "target": {
+                  "description": "The target whose rendering showed it.",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

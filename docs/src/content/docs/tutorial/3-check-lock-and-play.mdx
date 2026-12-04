@@ -1,0 +1,96 @@
+---
+title: Check, lock and play it
+description: 'Tutorial unit 3: check the role, lock its hash, see a change refused until its version goes up, and play a fake run with no model.'
+type: tutorial
+sidebar:
+  label: '3. Check, lock and play it'
+  order: 3
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import checked from '../../../../samples/tutorial/out/3-check.txt?raw';
+import locked from '../../../../samples/tutorial/out/3-lock.txt?raw';
+import lock from '../../../../samples/tutorial/out/3-lock.json?raw';
+import unraised from '../../../../samples/tutorial/out/3-unraised.txt?raw';
+import relocked from '../../../../samples/tutorial/out/3-relock.txt?raw';
+import saves from '../../../../samples/tutorial/3/scripts/saves.json?raw';
+import publishes from '../../../../samples/tutorial/3/scripts/publishes.json?raw';
+import played from '../../../../samples/tutorial/out/3-play-saves.txt?raw';
+import refused from '../../../../samples/tutorial/out/3-play-publishes.txt?raw';
+import record from '../../../../samples/tutorial/out/3-record.json?raw';
+
+In this unit, you check the role without calling a model, lock its hash, and see Cast refuse a change until the role's
+version goes up. Then you test the role on the fake engine. At the end, a fake run saves the notes.
+
+## Check and lock it
+
+<Steps>
+
+1. Check every role in the project:
+
+   <Code code={`$ pnpm exec rolecast check\n${checked}`} lang="console" title="Terminal" />
+
+2. Lock the hashes, so a change to what the agent is told needs a new version:
+
+   <Code code={`$ pnpm exec rolecast check --lock\n${locked}`} lang="console" title="Terminal" />
+
+   It wrote this file. Commit it with the role.
+
+   <Code code={lock} lang="json" title="cast.lock.json" />
+
+</Steps>
+
+## Change it
+
+<Steps>
+
+1. In `roles/notes.ts`, change "an app" to "a web app" in the identity, and check again. The hash changed and the
+   version didn't, so the check fails:
+
+   <Code code={`$ pnpm exec rolecast check\n${unraised}`} lang="console" title="Terminal" />
+
+2. Raise `version` to 2, and lock again:
+
+   <Code code={`$ pnpm exec rolecast check --lock\n${relocked}`} lang="console" title="Terminal" />
+
+</Steps>
+
+## Play a fake run
+
+The fake engine plays a script of tool calls against the role. It calls no model and runs no tool.
+
+<Steps>
+
+1. Save a script that calls `save_notes` in `scripts/saves.json`:
+
+   <Code code={saves} lang="json" title="scripts/saves.json" />
+
+2. Play it:
+
+   <Code
+     code={`$ pnpm exec rolecast play notes --script scripts/saves.json\n${played}`}
+     lang="console"
+     title="Terminal"
+   />
+
+3. Save a script that calls a tool the role doesn't have in `scripts/publishes.json`, and play it. It exits with 1:
+
+   <Code code={publishes} lang="json" title="scripts/publishes.json" />
+
+   <Code
+     code={`$ pnpm exec rolecast play notes --script scripts/publishes.json\n${refused}`}
+     lang="console"
+     title="Terminal"
+   />
+
+</Steps>
+
+With `--json`, a play also prints its run record. It holds hashes and names, never the text:
+
+<Code code={record} lang="json" title="The run record" />
+
+## Check your work
+
+`rolecast check` passes, `cast.lock.json` holds `notes` at version 2, and the first script plays to `answered`. You
+have built a role, rendered it for two engines, held it to its version, and tested it without a model. The
+[guides](/guides/messages/) go further, one task each.

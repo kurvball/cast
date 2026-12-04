@@ -1,0 +1,2 @@
+ 1  calls publish_notes  ✗ unknown_tool: The role doesn't declare the tool "publish_notes".
+notes failed on the fake engine, 1 tool call, rendering d337a7948b15.

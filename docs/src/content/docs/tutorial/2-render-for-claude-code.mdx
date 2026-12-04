@@ -1,0 +1,71 @@
+---
+title: Render it for Claude Code
+description: 'Tutorial unit 2: give the role a tool it ends with, and render the first message and the arguments a product starts claude with.'
+type: tutorial
+sidebar:
+  label: '2. Render it for Claude Code'
+  order: 2
+---
+
+import { Code, Steps } from '@astrojs/starlight/components';
+import notes from '../../../../samples/tutorial/2/roles/notes.ts?raw';
+import launch from '../../../../samples/tutorial/2/inputs/launch.json?raw';
+import rendered from '../../../../samples/tutorial/out/2-render.txt?raw';
+import args from '../../../../samples/tutorial/out/2-args.json?raw';
+
+In this unit, the role becomes a Claude Code session: the agent saves its notes with a tool, and Cast renders the
+first message and the arguments a product starts `claude` with. At the end, you see both.
+
+## Give the role a tool
+
+<Steps>
+
+1. Change `roles/notes.ts`. The role now declares `save_notes`, served by an MCP server named `notes`, tells the agent
+   to call it, and ends with it instead of returning JSON.
+
+   <Code code={notes} lang="ts" title="roles/notes.ts" />
+
+2. Render the first message, which a product passes as the last argument to `claude`:
+
+   <Code
+     code={`$ pnpm exec rolecast render notes --target claude-code\n${rendered}`}
+     lang="console"
+     title="Terminal"
+   />
+
+</Steps>
+
+Every section is in the first message, in order, and `end` closes it with a newline.
+
+## Render the arguments
+
+A real session has files of its own: a settings file, and the config of the MCP server that serves the tools. They
+change with every session, so the product gives them at render time.
+
+<Steps>
+
+1. Save them, and this run's input, in `inputs/launch.json`:
+
+   <Code code={launch} lang="json" title="inputs/launch.json" />
+
+2. Render with `--json`. Its `args` run from the first flag to the message, which is last:
+
+   <Code
+     code={`$ pnpm exec rolecast render notes --target claude-code --input inputs/launch.json --json`}
+     lang="console"
+     title="Terminal"
+   />
+
+   The `args`, without the message:
+
+   <Code code={args} lang="json" title="args" />
+
+</Steps>
+
+`--allowedTools mcp__notes` lets the session use the role's tools. It appears because the launch gave the tool
+server's config file.
+
+## Check your work
+
+The first message ends with this version's changes, and the arguments end with `--` and the message. Next,
+[check, lock and test the role](/tutorial/3-check-lock-and-play/).

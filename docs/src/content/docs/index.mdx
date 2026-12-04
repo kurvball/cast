@@ -1,44 +1,53 @@
 ---
 title: Overview
-description: Cast gives every agent one versioned definition of what it is told, and renders it exactly for the engine that runs it.
+description: Cast gives every agent one versioned definition of what it is told, and renders it exactly for the Claude Code CLI, the Messages API or a fake engine.
+type: overview
 ---
 
-Cast gives every agent one versioned definition of what it is told, and renders it exactly for whichever engine runs
-it: the Claude Code CLI, the Messages API, or a fake engine for tests. It runs nothing itself: no agent loop, no model
-call, no tool, no budget.
+import { Code, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import notes from '../../../samples/tutorial/1/roles/notes.ts?raw';
+import rendered from '../../../samples/tutorial/out/1-render.txt?raw';
 
-## Why
+Cast gives every agent one versioned definition of what it is told, a role, and renders it exactly for whichever
+engine runs it: the Claude Code CLI, the Messages API, or a fake engine for tests. It runs nothing itself: no agent
+loop, no model call, no tool, no budget. It is for the people who build products and harnesses that brief agents.
 
-A product that runs agents puts together what each one is told: who it is, how the product around it works, the rules,
-what it knows about the project, the task, the tools it may use and the shape of the answer. Most products concatenate
-string constants for this, and state some of it twice: once in the brief, again in a tool's description. Then nobody
-can say which instructions a session got, a fragment that changes quietly changes several agents at once, and tests
-assert sentences.
+## What it looks like
 
-Cast keeps that structure in one place, a **role**, and renders it into each engine's own form, byte for byte, with a
-hash of what it rendered.
+This role writes the release notes of one version of an app. Each entry of `told` is a section the agent reads.
 
-## What it does
+<Code code={notes} lang="ts" title="roles/notes.ts" />
 
-Since 0.2.0, for the Messages API, and from 0.3.0 for Claude Code and the fake engine, it does this:
+`rolecast render` turns it into the request body the Messages API takes, and sends nothing:
 
-- **Render** a role for the Claude Code CLI (the first message and the arguments), the Messages API (the request
-  body), or the fake engine.
-- **Hash** every role, every section and every rendering, so a product can say which instructions a run was given.
-- **Check** roles without running them: the protocol and the tool list can't drift apart.
-- **Validate** an answer against a role's contract.
-- **Fake** a run, step by step, so tests never call a model.
+<Code
+  code={`$ pnpm exec rolecast render notes --target messages\n${rendered}`}
+  lang="console"
+  title="Terminal"
+/>
 
-The command is `rolecast`. [Get started](/get-started/) says how to install it.
+The fixed sections became `system`, the changes became the user turn, and the contract became the output format.
+The same role renders the first message and the arguments for a Claude Code session, and a fake run for tests. Each
+rendering carries a hash, so a product can say which instructions a run was given.
 
-## Status
+## Where to go
 
-Cast is being built in phases toward 1.0.0. 0.2.0 holds roles, the Messages API rendering, hashes, `validate`, and
-`rolecast list`, `render` and `validate`. The Claude Code target, the fake engine and `check` come in 0.3.0. The
-[changelog](/changelog/) says what each version holds.
+<CardGrid>
+  <LinkCard title="Get started" description="Install Cast, then pick a path." href="/get-started/" />
+  <LinkCard
+    title="Tutorial"
+    description="Build one role from an empty folder to a tested, locked role."
+    href="/tutorial/1-write-a-role/"
+  />
+  <LinkCard
+    title="Concepts"
+    description="Roles and parts, renderings and engines, hashes and versions."
+    href="/concepts/roles/"
+  />
+</CardGrid>
 
 ## Beside Ashlar and Rehearse
 
 [Ashlar](https://github.com/kurvball/ashlar) says what is true of an area of the code, and fills a role's knowledge.
 Rehearse compares a change's head with its base, and can read what Cast renders. Cast says what an agent is told. None
-of the three requires another; only JSON crosses between them.
+of the three requires another; only command output crosses between them.

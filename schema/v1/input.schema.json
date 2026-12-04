@@ -3,6 +3,7 @@
   "$id": "https://kurvball.github.io/cast/schema/v1/input.schema.json",
   "title": "The file rolecast render --input reads",
   "description": "The role's input, and the render options per target.",
+  "x-added-in": "0.2.0",
   "type": "object",
   "required": ["v", "input"],
   "additionalProperties": false,
@@ -40,9 +41,67 @@
                 {
                   "type": "object"
                 }
-              ]
+              ],
+              "x-added-in": "0.2.0"
             }
           }
+        },
+        "claude-code": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "effort": {
+              "type": "string"
+            },
+            "systemPrompt": {
+              "enum": ["none", "append", "replace"]
+            },
+            "launch": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "settings": {
+                  "description": "The settings file, for --settings.",
+                  "type": "string"
+                },
+                "toolServerConfig": {
+                  "description": "The MCP config of the server that runs the role's tools; with it comes --allowedTools mcp__<toolServer>.",
+                  "type": "string"
+                },
+                "mcpConfig": {
+                  "description": "Other MCP config files.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "addDirs": {
+                  "description": "Extra folders, for --add-dir.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "x-added-in": "unreleased"
+        },
+        "fake": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "effort": {
+              "type": "string"
+            }
+          },
+          "x-added-in": "unreleased"
         }
       }
     }

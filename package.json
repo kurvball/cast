@@ -47,7 +47,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --maxWorkers=1",
-    "lint": "node scripts/private-names.ts && node scripts/no-baseline.ts && prettier --check . && oxlint --deny-warnings src scripts test examples docs/scripts && ashlar check",
+    "lint": "node scripts/private-names.ts && node scripts/no-baseline.ts && pnpm --filter cast-docs generate && node scripts/docs-check.ts && prettier --check . && oxlint --deny-warnings src scripts test examples docs/scripts docs/samples && ashlar check",
     "format": "prettier --write .",
     "smoke": "node scripts/smoke.ts",
     "prepack": "pnpm build",
@@ -55,7 +55,7 @@
     "docs:dev": "pnpm --filter cast-docs dev",
     "docs:preview": "pnpm --filter cast-docs preview",
     "changeset": "changeset",
-    "release:version": "changeset version && node scripts/changelog.ts && prettier --write CHANGELOG.md package.json",
+    "release:version": "changeset version && node scripts/changelog.ts && node scripts/since.ts && prettier --write CHANGELOG.md package.json schema",
     "release:publish": "node scripts/release.ts"
   },
   "dependencies": {

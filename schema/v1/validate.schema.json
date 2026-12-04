@@ -3,6 +3,7 @@
   "$id": "https://kurvball.github.io/cast/schema/v1/validate.schema.json",
   "title": "rolecast validate --json",
   "description": "Whether an answer, or a final tool call, meets the role's contract. It exits 1 when it doesn't.",
+  "x-added-in": "0.2.0",
   "type": "object",
   "required": ["v", "ok", "role", "failures"],
   "properties": {

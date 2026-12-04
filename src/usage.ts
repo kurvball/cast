@@ -1,13 +1,143 @@
-export const USAGE = `Usage: rolecast <command> [options]
-  rolecast list [--json]
-    Lists the project's roles, with each one's version, hash and lock state.
-  rolecast render <role> --target messages [--input <file> | --example <name>] [--json]
-    Renders a role for one engine and sends nothing. Without --json it prints the request body. --input reads a JSON file: {"v": 1, "input": …, "options": {"messages": {"model", "effort", "maxTokens", "thinking"}}}.
-  rolecast validate <role> <answer-file> [--json]
-    Checks an answer, or a final tool call {"tool", "input"}, against the role's contract. Exits 1 when it fails.
-  rolecast help
-    Prints this.
-  rolecast --version
-    Prints Cast's version.
+export interface ValueSpec {
+  readonly value: string;
+  readonly since: string;
+}
 
-Run it where cast.config.ts is, or below it. The claude-code and fake targets, check and play come in 0.3.0.`;
+export interface OptionSpec {
+  readonly flag: string;
+  readonly value?: string;
+  readonly says: string;
+  readonly since: string;
+  readonly values?: readonly ValueSpec[];
+}
+
+export interface CommandSpec {
+  readonly name: string;
+  readonly synopsis: string;
+  readonly says: string;
+  readonly exits: string;
+  readonly since: string;
+  readonly options: readonly OptionSpec[];
+  readonly example: string;
+}
+
+const JSON_OPTION: OptionSpec = {
+  flag: '--json',
+  says: 'Prints one JSON object, described by its schema in schema/v1/, instead of what a person reads.',
+  since: '0.2.0',
+};
+
+const INPUT_OPTIONS: readonly OptionSpec[] = [
+  {
+    flag: '--input',
+    value: '<file>',
+    says: 'Reads the role\'s input, and the render options per target, from a JSON file: {"v": 1, "input": …, "options": {…}}.',
+    since: '0.2.0',
+  },
+  {
+    flag: '--example',
+    value: '<name>',
+    says: "Takes the input of the role's example by that name.",
+    since: '0.2.0',
+  },
+];
+
+export const COMMANDS: readonly CommandSpec[] = [
+  {
+    name: 'list',
+    synopsis: 'rolecast list [--json]',
+    says: "Lists the project's roles, with each one's version, hash and lock state.",
+    exits: '0, or 2 when the config or a role is wrong.',
+    since: '0.2.0',
+    options: [JSON_OPTION],
+    example: 'rolecast list',
+  },
+  {
+    name: 'render',
+    synopsis:
+      'rolecast render <role> --target <claude-code|messages|fake> [--input <file> | --example <name>] [--json]',
+    says: 'Renders a role for one engine, and sends nothing. Without --json it prints the first message for claude-code, and the request body for messages.',
+    exits: '0, or 2 when the role, the input or the options are wrong.',
+    since: '0.2.0',
+    options: [
+      {
+        flag: '--target',
+        value: '<claude-code|messages|fake>',
+        says: 'The engine to render for.',
+        since: '0.2.0',
+        values: [
+          { value: 'messages', since: '0.2.0' },
+          { value: 'claude-code', since: 'unreleased' },
+          { value: 'fake', since: 'unreleased' },
+        ],
+      },
+      ...INPUT_OPTIONS,
+      JSON_OPTION,
+    ],
+    example: "rolecast render developer --target claude-code --example 'a first try'",
+  },
+  {
+    name: 'check',
+    synopsis: 'rolecast check [--lock] [--json]',
+    says: 'Checks every role without calling a model.',
+    exits: '0, 1 on an error in any role, or 2 when the config or a role is wrong.',
+    since: 'unreleased',
+    options: [
+      { flag: '--lock', says: 'Writes cast.lock.json when nothing fails.', since: 'unreleased' },
+      { ...JSON_OPTION, since: 'unreleased' },
+    ],
+    example: 'rolecast check --lock',
+  },
+  {
+    name: 'validate',
+    synopsis: 'rolecast validate <role> <answer-file> [--json]',
+    says: 'Checks an answer, or a final tool call {"tool", "input"}, against the role\'s contract.',
+    exits: "0, 1 when the answer doesn't meet the contract, or 2 when the role or the file is wrong.",
+    since: '0.2.0',
+    options: [JSON_OPTION],
+    example: 'rolecast validate idea-summary answers/bad.json',
+  },
+  {
+    name: 'play',
+    synopsis: 'rolecast play <role> --script <file> [--input <file> | --example <name>] [--json]',
+    says: 'Plays a fake script against the role on the fake engine, and prints each step and the run record.',
+    exits: '0, 1 when the run fails, or 2 when the role or the script is wrong.',
+    since: 'unreleased',
+    options: [
+      {
+        flag: '--script',
+        value: '<file>',
+        says: 'The fake script to play: {"v": 1, "steps": [...]}.',
+        since: 'unreleased',
+      },
+      ...INPUT_OPTIONS.map((option) => ({ ...option, since: 'unreleased' })),
+      { ...JSON_OPTION, since: 'unreleased' },
+    ],
+    example: 'rolecast play developer --script scripts/finishes.json',
+  },
+  {
+    name: 'help',
+    synopsis: 'rolecast help',
+    says: 'Prints the usage. --help after any command does the same.',
+    exits: '0.',
+    since: '0.1.0',
+    options: [],
+    example: 'rolecast help',
+  },
+  {
+    name: '--version',
+    synopsis: 'rolecast --version',
+    says: "Prints Cast's version.",
+    exits: '0.',
+    since: '0.1.0',
+    options: [],
+    example: 'rolecast --version',
+  },
+];
+
+export const USAGE = [
+  'Usage: rolecast <command> [options]',
+  ...COMMANDS.flatMap((command) => [`  ${command.synopsis}`, `    ${command.says}`]),
+  '',
+  'Run it where cast.config.ts is, or below it. Exit codes: 0 done, 1 a check, validation or play failed, 2 the command, the config, a role or an input is wrong.',
+].join('\n');

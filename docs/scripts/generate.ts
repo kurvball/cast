@@ -1,10 +1,20 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { USAGE } from '../../src/usage.ts';
+import { COMMANDS } from '../../src/usage.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CONTENT = fileURLToPath(new URL('../src/content/docs/', import.meta.url));
+const EDIT = 'https://github.com/kurvball/cast/edit/main';
+
+interface Page {
+  path: string;
+  title: string;
+  description: string;
+  type: string;
+  editUrl: string;
+  source: string;
+}
 
 interface Schema {
   title?: string;
@@ -17,48 +27,106 @@ interface Schema {
   anyOf?: Schema[];
   oneOf?: Schema[];
   $ref?: string;
+  'x-added-in'?: string;
 }
 
-function write(path: string, text: string): void {
-  const file = join(CONTENT, path);
+function mdxSafe(text: string): string {
+  let fenced = false;
+  return text
+    .split('\n')
+    .map((line) => {
+      const fence = /^\s*```/.test(line);
+      if (fence) fenced = !fenced;
+      if (fenced || fence) return line;
+      return line
+        .split(/(`[^`]*`)/)
+        .map((part) =>
+          part.startsWith('`')
+            ? part
+            : part.replace(/[{}]/g, (brace) => `\\${brace}`).replace(/<(?!\/?[A-Z])/g, '&lt;'),
+        )
+        .join('');
+    })
+    .join('\n');
+}
+
+function page(meta: Page, imports: string[], body: string[]): void {
+  const file = join(CONTENT, meta.path);
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text);
+  rmSync(file.replace(/\.mdx$/, '.md'), { force: true });
+  const components = '../'.repeat(meta.path.split('/').length + 1);
+  writeFileSync(
+    file,
+    [
+      '---',
+      `title: ${meta.title}`,
+      `description: ${meta.description}`,
+      `type: ${meta.type}`,
+      `editUrl: ${meta.editUrl}`,
+      '---',
+      '',
+      `import DontEditWarning from '${components}components/DontEditWarning.astro';`,
+      ...imports.map((name) => `import ${name} from '${components}components/${name}.astro';`),
+      '',
+      `<DontEditWarning source="${meta.source}" />`,
+      '',
+      body.join('\n'),
+      '',
+    ].join('\n'),
+  );
 }
 
-function cli(): string {
-  const blocks: { command: string; says: string[] }[] = [];
-  const lines = USAGE.split('\n');
-  const end = lines.findIndex((line, i) => i > 0 && line.trim() === '');
-  for (const line of lines.slice(1, end === -1 ? undefined : end)) {
-    if (line.startsWith('  rolecast')) blocks.push({ command: line.trim(), says: [] });
-    else if (line.trim() && blocks.length > 0) blocks.at(-1)!.says.push(line.trim());
-  }
-  const sections = blocks.flatMap((block) => [
-    `## ${block.command.split(' ').slice(0, 2).join(' ')}`,
+const since = (version: string): string => `<Since v="${version}" />`;
+
+function cli(): string[] {
+  const sections = COMMANDS.flatMap((command) => [
+    `## ${command.name === '--version' ? 'rolecast --version' : `rolecast ${command.name}`}`,
     '',
-    '```sh',
-    block.command,
+    since(command.since),
+    '',
+    mdxSafe(command.says),
+    '',
+    'Its usage:',
+    '',
+    '```sh title="Terminal"',
+    command.synopsis,
     '```',
     '',
-    ...(block.says.length > 0 ? [block.says.join(' '), ''] : []),
+    ...(command.options.length === 0
+      ? []
+      : [
+          '| Option | Means | Added in |',
+          '| --- | --- | --- |',
+          ...command.options.map(
+            (option) =>
+              `| \`${`${option.flag}${option.value ? ` ${option.value}` : ''}`.replaceAll('|', '\\|')}\` | ${mdxSafe(option.says).replaceAll('|', '\\|')}${option.values ? ` ${option.values.map((each) => `\`${each.value}\` ${since(each.since)}`).join(', ')}` : ''} | ${since(option.since)} |`,
+          ),
+          '',
+        ]),
+    `It exits with ${mdxSafe(command.exits)}`,
+    '',
+    'For example:',
+    '',
+    '```sh title="Terminal"',
+    `pnpm exec ${command.example}`,
+    '```',
+    '',
   ]);
   return [
-    '---',
-    'title: CLI',
-    'description: Every rolecast command and its options, generated from the usage text the command prints.',
-    '---',
-    '',
     'Run `rolecast` from inside the project, through your package manager: `pnpm exec rolecast`, `yarn rolecast` or',
-    '`npx --no-install rolecast`. The command is `rolecast`, not `cast`: other tools already own that name.',
+    '`npx --no-install rolecast`. It finds `cast.config.ts` in the folder you run it from, or the nearest one above it.',
+    'The command is `rolecast`, not `cast`: other tools already own that name.',
     '',
     '| Exit code | Means |',
     '| --- | --- |',
     '| 0 | It did what it was asked, and nothing failed. |',
-    '| 1 | It ran, and something failed: a check, or a validation. |',
-    '| 2 | It couldn’t run: the command line or the config is wrong. It says why on stderr. |',
+    '| 1 | It ran, and something failed: a check, a validation or a fake run. |',
+    "| 2 | It couldn't run: the command line, the config, a role or an input is wrong. It says why on stderr. |",
+    '',
+    'Every command that takes `--json` prints one JSON object. The [JSON contract](/reference/json/) describes each.',
     '',
     ...sections,
-  ].join('\n');
+  ];
 }
 
 const plural = (type: string): string => (/^[a-z]+$/.test(type) ? `${type}s` : type);
@@ -78,7 +146,9 @@ function fields(schema: Schema, prefix = ''): string[] {
   const rows: string[] = [];
   for (const [key, value] of Object.entries(schema.properties ?? {})) {
     const path = `${prefix}${key}`;
-    rows.push(`| \`${path}\` | ${typeOf(value)} | ${(value.description ?? '').replaceAll('|', '\\|')} |`);
+    const says = mdxSafe(value.description ?? '').replaceAll('|', '\\|');
+    const added = value['x-added-in'] === undefined ? '' : ` ${since(value['x-added-in'])}`;
+    rows.push(`| \`${path}\` | ${mdxSafe(typeOf(value)).replaceAll('|', '\\|')} | ${says}${added} |`);
     if (value.type === 'object') rows.push(...fields(value, `${path}.`));
     if (value.type === 'array' && value.items?.type === 'object')
       rows.push(...fields(value.items, `${path}[].`));
@@ -86,50 +156,90 @@ function fields(schema: Schema, prefix = ''): string[] {
   return rows;
 }
 
-function json(): string {
+function json(): string[] {
   const folder = join(ROOT, 'schema', 'v1');
-  const files = existsSync(folder) ? readdirSync(folder).filter((file) => file.endsWith('.schema.json')) : [];
-  const sections = files.sort().flatMap((file) => {
-    const schema = JSON.parse(readFileSync(join(folder, file), 'utf8')) as Schema;
-    const rows = fields(schema);
-    return [
-      `## ${schema.title ?? file}`,
-      '',
-      `${schema.description ?? ''} Schema: \`schema/v1/${file}\`.`,
-      '',
-      ...(rows.length > 0 ? ['| Field | Type | Means |', '| --- | --- | --- |', ...rows, ''] : []),
-    ];
-  });
+  const sections = readdirSync(folder)
+    .filter((file) => file.endsWith('.schema.json') && file !== 'common.schema.json')
+    .sort()
+    .flatMap((file) => {
+      const name = file.replace(/\.schema\.json$/, '');
+      const schema = JSON.parse(readFileSync(join(folder, file), 'utf8')) as Schema;
+      const sample = join(folder, 'samples', `${name}.json`);
+      const rows = fields(schema);
+      return [
+        `## ${mdxSafe(schema.title ?? name)}`,
+        '',
+        since(schema['x-added-in'] ?? 'unreleased'),
+        '',
+        `${mdxSafe(schema.description ?? '')} Its schema is \`schema/v1/${file}\`.`,
+        '',
+        ...(rows.length > 0 ? ['| Field | Type | Means |', '| --- | --- | --- |', ...rows, ''] : []),
+        ...(existsSync(sample)
+          ? [
+              'A real sample, kept in `schema/v1/samples/` and validated by a test:',
+              '',
+              `\`\`\`json title="schema/v1/samples/${name}.json"`,
+              readFileSync(sample, 'utf8').trim(),
+              '```',
+              '',
+            ]
+          : []),
+      ];
+    });
   return [
-    '---',
-    'title: The JSON contract',
-    'description: What each rolecast command prints with --json, generated from the JSON Schemas Cast ships.',
-    '---',
+    'Every command that takes `--json` prints one JSON object on stdout and nothing else. Each carries `"v": 1` and has',
+    'a JSON Schema in `schema/v1/`, shipped in the package as `@kurvball/cast/schema/v1/<name>.schema.json`. A refusal',
+    'prints `{"v": 1, "ok": false, "error": {"code", "says"}}`. A new optional field is added within v1; a field that',
+    'changes or goes is a new folder, `schema/v2/`, and a major release.',
     '',
-    'Every command that takes `--json` prints one JSON object on stdout and nothing else. Each carries `"v": 1` and',
-    'has a JSON Schema in `schema/v1/`, shipped in the package as `@kurvball/cast/schema/v1/<name>.schema.json`. A',
-    'refusal prints `{"v": 1, "ok": false, "error": {"code", "says"}}`. A new optional field is added within v1; a',
-    'field that changes or goes is a new folder, `schema/v2/`, and a major release.',
-    '',
-    ...(sections.length > 0 ? sections : ['No command prints JSON yet: the first ones come in 0.2.0.', '']),
-  ].join('\n');
+    ...sections,
+  ];
 }
 
-function changelog(): string {
+function changelog(): string[] {
   const text = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8');
   const start = text.indexOf('\n## ');
-  const body = start === -1 ? '\nNo version is released yet.\n' : text.slice(start);
   return [
-    '---',
-    'title: Changelog',
-    'description: What changed in each version of Cast, copied from CHANGELOG.md.',
-    '---',
-    '',
-    'Cast follows [semantic versioning](https://semver.org/spec/v2.0.0.html), and this page is `CHANGELOG.md`.',
-    body,
-  ].join('\n');
+    'Cast follows [semantic versioning](https://semver.org/spec/v2.0.0.html). This page is `CHANGELOG.md`, which each',
+    'release writes from its changesets.',
+    mdxSafe(start === -1 ? '\nNo version is released yet.' : text.slice(start)),
+  ];
 }
 
-write('reference/cli.md', cli());
-write('reference/json.md', json());
-write('changelog.md', changelog());
+page(
+  {
+    path: 'reference/cli.mdx',
+    title: 'CLI',
+    description:
+      'Every rolecast command and its options, generated from the command definitions in src/usage.ts.',
+    type: 'reference',
+    editUrl: `${EDIT}/src/usage.ts`,
+    source: 'src/usage.ts',
+  },
+  ['Since'],
+  cli(),
+);
+page(
+  {
+    path: 'reference/json.mdx',
+    title: 'JSON contract',
+    description: 'What each rolecast command prints with --json, generated from the JSON Schemas Cast ships.',
+    type: 'reference',
+    editUrl: `${EDIT}/schema/v1/`,
+    source: 'schema/v1/',
+  },
+  ['Since'],
+  json(),
+);
+page(
+  {
+    path: 'changelog.mdx',
+    title: 'Changelog',
+    description: 'What changed in each version of Cast, generated from CHANGELOG.md.',
+    type: 'changelog',
+    editUrl: `${EDIT}/CHANGELOG.md`,
+    source: 'CHANGELOG.md',
+  },
+  [],
+  changelog(),
+);

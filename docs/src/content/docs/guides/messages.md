@@ -1,6 +1,7 @@
 ---
 title: Render for the Messages API
 description: What the messages rendering holds, key by key, and how to fit it to a product that builds its own request.
+type: guides
 ---
 
 `render(role, input, 'messages')` returns a `request` and a `body`, and sends neither.
@@ -37,7 +38,7 @@ same bytes.
 a few more. When a contract's schema uses them, give the schema to send as `providerSchema`, and keep the full one as
 `schema`: `validate` checks answers against `schema`, and the API is sent `providerSchema`.
 
-```ts
+```ts title="roles/summary.ts"
 contract: { schema: fullSchema, providerSchema: supportedSchema },
 ```
 
@@ -57,7 +58,9 @@ change in key order, even inside a schema, changes it.
 
 ## Render options
 
-```ts
+Render options win over the role's defaults. The following call renders with another model, effort, limit and thinking.
+
+```ts title="src/send.ts"
 render(role, input, 'messages', {
   messages: { model: 'claude-sonnet-5-5', effort: 'medium', maxTokens: 2000 },
 });

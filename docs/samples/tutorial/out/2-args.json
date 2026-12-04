@@ -1,0 +1,15 @@
+[
+  "--settings",
+  "/tmp/notes-session/settings.json",
+  "--model",
+  "claude-haiku-5-5",
+  "--effort",
+  "low",
+  "--mcp-config",
+  "/tmp/notes-session/notes.mcp.json",
+  "--allowedTools",
+  "mcp__notes",
+  "--permission-mode",
+  "default",
+  "--"
+]

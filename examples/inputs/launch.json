@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "input": {
+    "project": "A web app for a book club: TypeScript, tested with `pnpm test`.",
+    "change": "Show how many members read each book.",
+    "files": ["src/books/card.tsx"]
+  },
+  "options": {
+    "claude-code": {
+      "launch": {
+        "settings": "/tmp/session-1/settings.json",
+        "toolServerConfig": "/tmp/session-1/workshop.mcp.json",
+        "mcpConfig": ["/tmp/session-1/servers.mcp.json"],
+        "addDirs": ["/srv/shared-docs"]
+      }
+    }
+  }
+}

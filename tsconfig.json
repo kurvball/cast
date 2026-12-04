@@ -18,5 +18,14 @@
       "@kurvball/cast": ["./src/index.ts"]
     }
   },
-  "include": ["src", "scripts", "test", "examples", "docs/scripts", "vitest.config.ts", "ashlar.config.ts"]
+  "include": [
+    "src",
+    "scripts",
+    "test",
+    "examples",
+    "docs/scripts",
+    "docs/samples",
+    "vitest.config.ts",
+    "ashlar.config.ts"
+  ]
 }

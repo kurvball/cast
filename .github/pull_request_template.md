@@ -14,6 +14,8 @@
 - [ ] `pnpm smoke`
 - [ ] `pnpm docs:build`, if the docs changed
 - [ ] A changed rendering is on purpose, its golden files are updated, and the changeset says so
+- [ ] The docs changed in this pull request, if users see, run or read the change
+- [ ] A major change has its entry in `docs/src/content/docs/upgrade/`
 
 ## What a person tries
 

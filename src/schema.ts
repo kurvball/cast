@@ -15,7 +15,7 @@ export function schemaNames(): string[] {
 
 export function schemaValidator(name: string): ValidateFunction {
   if (!compiled) {
-    const ajv = new Ajv2020({ allErrors: true, strict: false });
+    const ajv = new Ajv2020({ allErrors: true, strict: false, validateFormats: false });
     for (const each of schemaNames()) {
       ajv.addSchema(JSON.parse(readFileSync(`${SCHEMA_DIR}${each}.schema.json`, 'utf8')) as object);
     }

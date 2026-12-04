@@ -4,7 +4,9 @@ import { parseArgs } from './args.ts';
 import { loadProject, roleNamed, type Project } from './config.ts';
 import { CastError } from './errors.ts';
 import { isObject } from './json.ts';
-import { lockStateOf, readLock } from './lock.ts';
+import { checkRoles } from './check.ts';
+import { play, readScript } from './fake.ts';
+import { lockStateOf, readLock, writeLock } from './lock.ts';
 import { render, TARGETS, type RenderOptions, type Target } from './render.ts';
 import type { Role } from './role.ts';
 import { USAGE } from './usage.ts';
@@ -121,7 +123,9 @@ async function renderCommand(
   const { input, options } = inputFor(role, cwd, values);
   const rendering = render(role, input, target as Target, options);
   if (asJson) return { code: 0, out: json(rendering), err: '' };
-  return { code: 0, out: json(rendering.body), err: '' };
+  if (rendering.target === 'claude-code') return { code: 0, out: rendering.firstMessage, err: '' };
+  if (rendering.target === 'messages') return { code: 0, out: json(rendering.body), err: '' };
+  return { code: 0, out: json(rendering), err: '' };
 }
 
 async function validateCommand(
@@ -146,9 +150,80 @@ async function validateCommand(
   const validation = validate(role, answer);
   const code = validation.ok ? 0 : 1;
   if (asJson) return { code, out: json(validation), err: '' };
-  if (validation.ok) return { code, out: `The answer meets ${role.id}'s contract.\n`, err: '' };
+  if (validation.ok) return { code, out: `The answer meets the contract of the role ${role.id}.\n`, err: '' };
   const lines = validation.failures.map((failure) => `${failure.code}: ${failure.says}`);
-  return { code, out: '', err: `The answer doesn't meet ${role.id}'s contract:\n  ${lines.join('\n  ')}\n` };
+  return {
+    code,
+    out: '',
+    err: `The answer doesn't meet the contract of the role ${role.id}:\n  ${lines.join('\n  ')}\n`,
+  };
+}
+
+async function checkCommand(project: Project, writeTheLock: boolean, asJson: boolean): Promise<Said> {
+  const lock = readLock(project.lockFile);
+  const result = checkRoles(
+    project.roles.map(({ role, file }) => ({ role, file: path.relative(project.root, file) })),
+    lock,
+    project.config.check ?? {},
+  );
+  let wrote = false;
+  if (writeTheLock && result.ok) {
+    writeLock(
+      project.lockFile,
+      project.roles.map((loaded) => loaded.role),
+    );
+    wrote = true;
+  }
+  const code = result.ok ? 0 : 1;
+  if (asJson)
+    return {
+      code,
+      out: json({ ...result, lock: wrote ? path.relative(project.root, project.lockFile) : null }),
+      err: '',
+    };
+  const lines = result.roles.flatMap((role) => [
+    `${role.id} v${role.version}  ${role.hash.slice(0, 12)}  ${role.lock}`,
+    ...role.findings.map((finding) => `  ${finding.level} ${finding.rule}: ${finding.says}`),
+  ]);
+  const summary = `${result.roles.length} ${result.roles.length === 1 ? 'role' : 'roles'}: ${result.errors} ${result.errors === 1 ? 'error' : 'errors'}, ${result.warnings} ${result.warnings === 1 ? 'warning' : 'warnings'}.`;
+  const lockLine = wrote
+    ? `Wrote ${path.relative(project.root, project.lockFile)}.`
+    : writeTheLock
+      ? 'The lock was not written: fix the errors first.'
+      : '';
+  const text = [...lines, summary, ...(lockLine ? [lockLine] : [])].join('\n');
+  return result.ok ? { code, out: `${text}\n`, err: '' } : { code, out: '', err: `${text}\n` };
+}
+
+async function playCommand(
+  project: Project,
+  cwd: string,
+  positional: readonly string[],
+  values: ReadonlyMap<string, string>,
+  asJson: boolean,
+): Promise<Said> {
+  const [id] = positional;
+  const file = values.get('script');
+  if (id === undefined || file === undefined)
+    throw new CastError('usage', 'Name the role and the script: rolecast play <role> --script <file>.');
+  const { role } = roleNamed(project, id);
+  const { input, options } = inputFor(role, cwd, values);
+  const result = play(role, input, readScript(readJson(path.resolve(cwd, file), 'the script')), options.fake);
+  const code = result.ok ? 0 : 1;
+  if (asJson) return { code, out: json(result), err: '' };
+  const lines = result.steps.map((step) => {
+    const what = step.kind === 'call' ? `calls ${step.name}` : step.kind === 'answer' ? 'answers' : 'fails';
+    const why = step.failures.map((failure) => `${failure.code}: ${failure.says}`).join('; ');
+    return `${String(step.step).padStart(2)}  ${what}${step.ok ? '' : `  ✗ ${why}`}`;
+  });
+  const record = result.record;
+  if (result.end.code === 'no_answer' || result.end.code === 'after_end')
+    lines.push(`    ✗ ${result.end.code}: ${result.end.says}`);
+  lines.push(
+    `${role.id} ${record.outcome} on the fake engine, ${record.toolCalls.length} tool ${record.toolCalls.length === 1 ? 'call' : 'calls'}, rendering ${record.rendering.slice(0, 12)}.`,
+  );
+  const text = `${lines.join('\n')}\n`;
+  return result.ok ? { code, out: text, err: '' } : { code, out: '', err: text };
 }
 
 const EXIT_ONE = new Set(['check', 'validate']);
@@ -181,6 +256,20 @@ export async function command(args: readonly string[], context: Context): Promis
     if (name === 'render') {
       const parsed = parseArgs(rest, ['target', 'input', 'example'], ['json']);
       return await renderCommand(
+        await loadProject(context.cwd),
+        context.cwd,
+        parsed.positional,
+        parsed.values,
+        asJson,
+      );
+    }
+    if (name === 'check') {
+      const parsed = parseArgs(rest, [], ['json', 'lock']);
+      return await checkCommand(await loadProject(context.cwd), parsed.flags.has('lock'), asJson);
+    }
+    if (name === 'play') {
+      const parsed = parseArgs(rest, ['script', 'input', 'example'], ['json']);
+      return await playCommand(
         await loadProject(context.cwd),
         context.cwd,
         parsed.positional,

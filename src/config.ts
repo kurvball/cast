@@ -8,7 +8,10 @@ import { isRole, type Role } from './role.ts';
 export interface CastConfig {
   roles: readonly string[];
   lock?: string;
-  check?: { ignoreToolNames?: readonly string[] };
+  check?: {
+    tools?: readonly string[];
+    ignoreToolNames?: readonly string[] | Readonly<Record<string, readonly string[]>>;
+  };
 }
 
 export interface Project {
@@ -62,11 +65,33 @@ function settle(value: unknown, file: string): CastConfig {
   if (value.lock !== undefined && typeof value.lock !== 'string')
     problems.push('`lock` is the path of the lock file.');
   const check = value.check;
-  if (
-    check !== undefined &&
-    (!isObject(check) || (check.ignoreToolNames !== undefined && !Array.isArray(check.ignoreToolNames)))
-  ) {
-    problems.push('`check.ignoreToolNames` is a list of tool names `check` never looks for in text.');
+  if (check !== undefined) {
+    const names = (key: string) =>
+      isObject(check) &&
+      (check[key] === undefined ||
+        (Array.isArray(check[key]) && check[key].every((name) => typeof name === 'string')));
+    if (!isObject(check)) problems.push('`check` is an object: { tools, ignoreToolNames }.');
+    else {
+      for (const key of Object.keys(check)) {
+        if (key !== 'tools' && key !== 'ignoreToolNames')
+          problems.push(`\`check.${key}\` isn't a key Cast reads: tools, ignoreToolNames.`);
+      }
+      if (!names('tools'))
+        problems.push(
+          '`check.tools` is a list of every tool name your product runs, so check can find one a role names and lacks.',
+        );
+      const ignore = check.ignoreToolNames;
+      const lists = (list: unknown) => Array.isArray(list) && list.every((name) => typeof name === 'string');
+      if (
+        ignore !== undefined &&
+        !lists(ignore) &&
+        !(isObject(ignore) && Object.values(ignore).every(lists))
+      ) {
+        problems.push(
+          '`check.ignoreToolNames` is a list of tool names `check` never looks for in text, or one list per role id ("*" for every role).',
+        );
+      }
+    }
   }
   if (problems.length > 0)
     throw new CastError('config', `${where} doesn't read:\n  ${problems.join('\n  ')}`);

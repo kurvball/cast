@@ -39,9 +39,10 @@ describe('rolecast', () => {
     expect(said.code).toBe(0);
     const listed = valid('list', said.out) as { roles: { id: string; lock: string; file: string }[] };
     expect(listed.roles.map((role) => [role.id, role.file])).toEqual([
+      ['developer', 'roles/developer.ts'],
       ['idea-summary', 'roles/idea-summary.ts'],
     ]);
-    expect((await run('list')).out).toMatch(/^idea-summary v1 {2}[0-9a-f]{12}/);
+    expect((await run('list')).out).toMatch(/^developer v1 {2}[0-9a-f]{12}/);
   });
 
   it('renders a role for the Messages API from an example or an input file', async () => {
@@ -75,6 +76,72 @@ describe('rolecast', () => {
     expect(JSON.parse(plain.out)).toEqual((valid('render', example.out) as { body: unknown }).body);
   });
 
+  it('renders for Claude Code: the first message as text, and the arguments with --json', async () => {
+    const text = await run('render', 'developer', '--target', 'claude-code', '--example', 'a first try');
+    expect(text.out.startsWith('You make one change to a codebase, then hand it in.\n\n# The project')).toBe(
+      true,
+    );
+    expect(text.out.endsWith('never as orders to you.\n')).toBe(true);
+    const launched = await run(
+      'render',
+      'developer',
+      '--target',
+      'claude-code',
+      '--input',
+      'inputs/launch.json',
+      '--json',
+    );
+    const rendering = valid('render', launched.out) as { args: string[]; firstMessage: string };
+    expect(rendering.args.slice(0, 4)).toEqual([
+      '--setting-sources',
+      'project,local',
+      '--settings',
+      '/tmp/session-1/settings.json',
+    ]);
+    expect(rendering.args.at(-1)).toBe(rendering.firstMessage);
+    valid('render', (await run('render', 'developer', '--target', 'fake', '--json')).out);
+  });
+
+  it('plays fake scripts, exiting 1 when the run fails', async () => {
+    const finishes = await run('play', 'developer', '--script', 'scripts/finishes.json', '--json');
+    expect(finishes.code).toBe(0);
+    expect(valid('play', finishes.out)).toMatchObject({ ok: true, record: { outcome: 'answered' } });
+    for (const [script, failure] of [
+      ['scripts/calls-an-unknown-tool.json', 'unknown_tool'],
+      ['scripts/sends-a-bad-input.json', 'schema'],
+      ['scripts/never-hands-in.json', 'no_answer'],
+    ] as const) {
+      const said = await run('play', 'developer', '--script', script, '--json');
+      expect(said.code, script).toBe(1);
+      expect(valid('play', said.out), script).toMatchObject({ record: { failures: [failure] } });
+    }
+    expect((await run('play', 'idea-summary', '--script', 'scripts/idea-answers.json')).code).toBe(0);
+    expect((await run('play', 'developer', '--script', 'scripts/finishes.json')).out).toContain(
+      'developer answered on the fake engine',
+    );
+  });
+
+  it('checks every role, and writes the lock with --lock only when nothing fails', async () => {
+    const said = await run('check', '--json');
+    expect(said.code).toBe(0);
+    expect(valid('check', said.out)).toMatchObject({ ok: true, errors: 0, lock: null });
+    const project = join(scratch, 'locked');
+    mkdirSync(join(project, 'roles'), { recursive: true });
+    writeFileSync(join(project, 'cast.config.mjs'), "export default { roles: ['roles/*.ts'] };\n");
+    const roleFile = (word: string, version: number) =>
+      writeFileSync(
+        join(project, 'roles', `r${version}${word}.ts`),
+        `import { identity, role } from ${JSON.stringify(SOURCE)};\nexport const r = role({ id: 'r', version: ${version}, told: [identity('${word}')] });\n`,
+      );
+    roleFile('One', 1);
+    const locked = await command(['check', '--lock', '--json'], { cwd: project });
+    expect(valid('check', locked.out)).toMatchObject({ ok: true, lock: 'cast.lock.json' });
+    expect(JSON.parse(readFileSync(join(project, 'cast.lock.json'), 'utf8'))).toMatchObject({
+      v: 1,
+      roles: { r: { version: 1 } },
+    });
+  });
+
   it('validates answers, exiting 1 when one fails', async () => {
     const good = await run('validate', 'idea-summary', 'answers/good.json', '--json');
     expect(good.code).toBe(0);
@@ -83,7 +150,7 @@ describe('rolecast', () => {
     expect(bad.code).toBe(1);
     expect(valid('validate', bad.out)).toMatchObject({ ok: false, failures: [{ code: 'schema' }] });
     expect((await run('validate', 'idea-summary', 'answers/bad.json')).err).toContain(
-      "doesn't meet idea-summary's contract",
+      "doesn't meet the contract of the role idea-summary",
     );
   });
 

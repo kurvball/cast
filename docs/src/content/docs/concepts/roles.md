@@ -1,6 +1,7 @@
 ---
 title: Roles and parts
 description: A role is one part an agent plays, built from sections, each with a part and a stability.
+type: concepts
 ---
 
 A **role** is one part an agent plays: a harness's developer session, a reviewer, a product's idea summarizer. It has
@@ -56,5 +57,5 @@ writes. [Hashes and versions](/concepts/hashes/) says why.
 ## Outside text
 
 A section that carries text from outside, such as a user's message or a web page, says so with `{ outside: true }`,
-and a rules section that tells the agent such text is data says `{ outsideIsData: true }`. From 0.3.0, `check` warns
-about a role with the first and not the second.
+and a rules section that tells the agent such text is data says `{ outsideIsData: true }`. `check` warns about a
+role with the first and not the second.

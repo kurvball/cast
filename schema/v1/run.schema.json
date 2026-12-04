@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kurvball.github.io/cast/schema/v1/run.schema.json",
+  "title": "A run record",
+  "description": "One agent run, content-free: which role and rendering, which engine and model, when, how much, which tools, and how it ended. Each product writes it to its own store.",
+  "x-added-in": "unreleased",
+  "type": "object",
+  "required": [
+    "v",
+    "role",
+    "rendering",
+    "engine",
+    "model",
+    "effort",
+    "started",
+    "ended",
+    "usage",
+    "toolCalls",
+    "outcome",
+    "failures"
+  ],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "role": {
+      "$ref": "common.schema.json#/$defs/roleRef"
+    },
+    "rendering": {
+      "description": "The hash of the rendering the run was given.",
+      "$ref": "common.schema.json#/$defs/hash"
+    },
+    "engine": {
+      "description": "claude-code, messages, fake, or a product's own name.",
+      "type": "string"
+    },
+    "model": {
+      "type": ["string", "null"]
+    },
+    "effort": {
+      "type": ["string", "null"]
+    },
+    "started": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ended": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "usage": {
+      "type": "object",
+      "required": ["inputTokens", "outputTokens"],
+      "properties": {
+        "inputTokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outputTokens": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "toolCalls": {
+      "description": "Each call, as its tool's name and the hash of its input.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "inputHash"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "inputHash": {
+            "$ref": "common.schema.json#/$defs/hash"
+          }
+        }
+      }
+    },
+    "outcome": {
+      "description": "answered: the contract was met. failed: it wasn't. cancelled: the product stopped the run; the fake engine never gives it.",
+      "enum": ["answered", "failed", "cancelled"]
+    },
+    "failures": {
+      "description": "The failure codes, when it failed.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

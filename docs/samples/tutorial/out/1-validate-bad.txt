@@ -1,0 +1,3 @@
+The answer doesn't meet the contract of the role notes:
+  schema: the answer must have required property 'notes'
+  schema: the answer must NOT have additional properties
