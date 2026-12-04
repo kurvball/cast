@@ -191,7 +191,7 @@ const refused = refusedKeywords(contract.schema);
 
 <Since v="0.2.0" />
 
-The targets `render` takes, as a list: `'messages'`, `'claude-code'` and `'fake'`.
+The targets `render` takes, as a list: `['claude-code', 'messages', 'fake']`.
 
 ```ts title="src/targets.ts"
 const target = TARGETS.find((each) => each === process.argv[2]) ?? 'claude-code';
@@ -199,8 +199,8 @@ const target = TARGETS.find((each) => each === process.argv[2]) ?? 'claude-code'
 
 ## Types
 
-Every type the package exports, for code that holds a role, a rendering or a result. Each is described where its
-function is, above.
+Every type the package exports, for code that holds a role, a rendering or a result. The table lists them; your
+editor shows each one's fields.
 
 | Type                  | For                   | Added in            |
 | --------------------- | --------------------- | ------------------- |
