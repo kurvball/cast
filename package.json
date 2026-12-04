@@ -51,7 +51,7 @@
     "lint": "node scripts/private-names.ts && node scripts/no-baseline.ts && pnpm --filter cast-docs generate && node scripts/docs-check.ts && prettier --check . && oxlint --deny-warnings src scripts test examples contracts docs/scripts docs/samples && ashlar check",
     "format": "prettier --write .",
     "smoke": "node scripts/smoke.ts",
-    "contracts": "rehearse compare --base origin/main --announce-from changesets 'contracts/**'",
+    "contracts": "rehearse compare --base \"$(git merge-base HEAD origin/main)\" --announce-from changesets 'contracts/**'",
     "prepack": "pnpm build",
     "docs:build": "pnpm --filter cast-docs build",
     "docs:dev": "pnpm --filter cast-docs dev",

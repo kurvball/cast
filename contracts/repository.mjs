@@ -37,7 +37,7 @@ git('add', '-A');
 git('commit', '-qm', 'Two roles');
 git('checkout', '-qb', 'change');
 edit('roles/greeter.ts', 'You greet one person by name.', 'You greet one person warmly, by name.');
-edit('roles/greeter.ts', 'version: 1', 'version: 2');
+edit('roles/greeter.ts', 'version: 2', 'version: 3');
 edit('roles/answerer.ts', 'You answer one question.', 'You answer one question, briefly.');
 writeFileSync(
   path.join(into, '.changeset', 'warmer-greeter.md'),

@@ -1,7 +1,7 @@
 name: The check, as rolecast check --json prints it
-describe: What a CI job reads after checking every role, with warnings and an ignored name. A field that changes here changes for every reader of check.schema.json.
+describe: What a CI job reads after checking every role, with errors on the role's end and a tool's description, warnings, lock states and an ignored name. A field that changes here changes for every reader of check.schema.json.
 covers: ['src/command.ts', 'src/check.ts', 'src/role.ts', 'src/lock.ts']
-run: cd contracts/project && node ../../src/cli.ts check --json > {{output}}/check.json || test $? -eq 1
+run: cd contracts/project && { node ../../src/cli.ts check --json > {{output}}/check.json; test $? -eq 1; } && test -s {{output}}/check.json
 output:
   file: check.json
   layout: json

@@ -1,7 +1,7 @@
 name: A role rendered for agent-sdk, as rolecast render --json prints it
-describe: What a host reads to launch an agent on the agent-sdk target. A field that changes here changes for every reader of render.schema.json.
+describe: What a host reads to launch an agent on the agent-sdk target, from an input file with that target's options. A field that changes here changes for every reader of render.schema.json.
 covers: ['src/command.ts', 'src/render.ts', 'src/role.ts', 'src/targets/agent-sdk.ts']
-run: cd contracts/project && node ../../src/cli.ts render answerer --target agent-sdk --example why --json > {{output}}/render.json
+run: cd contracts/project && node ../../src/cli.ts render answerer --target agent-sdk --input inputs/launch.json --json > {{output}}/render.json && test -s {{output}}/render.json
 output:
   file: render.json
   layout: json

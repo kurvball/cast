@@ -1,0 +1,6 @@
+{
+  "v": 1,
+  "start": "2026-12-03T10:00:00.000Z",
+  "stepMs": 1000,
+  "steps": [{ "call": "give_answer", "input": { "answer": 3, "sure": true } }]
+}
