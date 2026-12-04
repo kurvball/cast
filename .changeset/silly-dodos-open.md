@@ -1,5 +1,0 @@
----
-'@kurvball/cast': minor
----
-
-Breaking: `rolecast check` fails a role told about any tool it isn't granted, from whatever its agent reads: any section, a block about waiting messages or a learning in its input, the role's `end` and each tool's description. A qualified name counts on any server, and a one-word name in backticks or as "the … tool". A tool the role's Claude Code `allowedTools` allows counts as granted, and one its `disallowedTools` takes away doesn't. While `check.tools` is unset, a snake_case name the text calls that no role declares is a new warning, `unknown-tool`. A finding in the role's end says `end: true`, and one in a tool's description names that tool in `description`; the check schema's `rule` takes any lowercase rule name. `check.ignoreToolNames` is now a list of `{ name, role?, reason }`: every entry needs a reason, a role it names must exist, and each is printed on every run and in `--json` as `ignored`, with the roles where it skipped a mention, and none hides a qualified `mcp__` name. An ignored name no longer hides the `unnamed-tool` warning. Upgrade: turn each name into `{ name, role, reason }`.
