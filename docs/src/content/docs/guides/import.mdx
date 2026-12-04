@@ -1,0 +1,72 @@
+---
+title: Import a role from what agents were told
+description: Turn the exact text your agents are told today into a first Cast role, which tells each capture byte for byte before you change a word.
+type: guides
+sidebar:
+  order: 8
+---
+
+import { Code } from '@astrojs/starlight/components';
+import firstRelease from '../../../../samples/guides/import/captures/first-release.txt?raw';
+import importOut from '../../../../samples/guides/import/out.txt?raw';
+import releaseNotes from '../../../../samples/guides/import/release-notes.ts?raw';
+
+A product that already briefs its agents with strings built in code can start its first role from that text.
+`rolecast import` reads what agents were told, one file per run, and writes a role that tells each of them byte for
+byte.
+
+1. Save what the agent was told in a few runs that differ, one file each: log the brief your code builds, or call the
+   builder on a few inputs and write each result. Name each file for the run it is: the name becomes the example's.
+2. Run `rolecast import <id> <capture-file>...` in the project, beside its `cast.config.ts`.
+3. Read the role it wrote, then give its inputs real names and build each per-run section from your data.
+4. Run `rolecast check`, and keep the captures: they are the proof that the role still tells the same text.
+
+The following capture is what a release-notes agent of a made-up app was told for a first release; two others hold a
+fix and two features:
+
+<Code code={firstRelease} lang="md" title="captures/first-release.txt" />
+
+The following run imports the three captures:
+
+<Code
+  code={`$ pnpm exec rolecast import release-notes captures/first-release.txt captures/one-fix.txt captures/two-features.txt\n${importOut}`}
+  lang="console"
+  title="Terminal"
+/>
+
+The role it writes keeps every paragraph the three captures share as a fixed section, and puts what differs in
+per-run sections, with each capture's text as its example's input:
+
+<Code code={releaseNotes} lang="ts" title="roles/release-notes.ts" />
+
+## What import decides, and what it leaves to you
+
+- **Paragraphs.** Import splits each capture at its blank lines (a capture with Windows line ends at its own), keeps
+  in order the paragraphs every capture holds, and makes each a fixed section: `identity` for the first, `protocol`
+  for the rest. What lies between them is fixed too when every capture holds the same text there, as a blank
+  paragraph usually is. Change the parts to what each section is.
+- **What differs.** What lies between those paragraphs becomes a `task.run` section, `text1`, `text2` and so on. A
+  capture that has nothing there gives `null`, and the section drops out of its rendering. The trailing newlines all
+  captures share become the role's `end`.
+- **One capture.** With one capture every paragraph is fixed, and the role has no input and no example. Give it a
+  second capture that differs, or mark yourself what changes from run to run.
+- **What it can't know.** The role's tools, contract, defaults and `toolServer` aren't in the text: add them, then run
+  `rolecast check`.
+- **Size.** Import lines up what lies between the paragraphs the captures share at their start and at their end. When
+  two captures differ there in more than about two thousand paragraphs each, it refuses: import fewer or shorter
+  captures.
+- **The file.** It writes `roles/<id>.ts` beside the config, or the file `--out` names, and never over a file. The
+  role's variable is the id in camel case, with `Role` after it when that is a word JavaScript keeps, such as
+  `defaultRole`. Its output says when the config's `roles` don't include the file. `--from <module>` changes the module
+  the role imports Cast from, when yours isn't `@kurvball/cast`; if the role then doesn't load, import removes the file
+  and says why.
+
+Import checks the role it wrote: it renders each example and compares it with its capture, and exits 1 if one differs.
+With `--json` it prints what it wrote, as [`import`'s JSON](/reference/json/#rolecast-import-json) says.
+
+## Then make it yours
+
+A per-run section that returns a capture's text is a start, not a role. Replace each `textN` with the inputs your code
+has (a list of changes, a reader's level), write the sentences around them in the role, and keep the examples' text as
+the expected output: [Prove a move byte for byte](/guides/prove/) shows how to compare the role's rendering with your
+builder's for every input, before your product switches to Cast.

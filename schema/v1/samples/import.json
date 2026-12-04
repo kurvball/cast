@@ -1,0 +1,35 @@
+{
+  "v": 1,
+  "ok": true,
+  "role": {
+    "id": "release-notes",
+    "version": 1,
+    "hash": "1172e459b25e82a83bb8302d3812b1e1640389cbe7a67e34d4abbd00324918da"
+  },
+  "file": "roles/release-notes.ts",
+  "inConfig": true,
+  "sections": {
+    "fixed": 4,
+    "run": 2
+  },
+  "examples": [
+    {
+      "name": "first-release",
+      "capture": "captures/first-release.txt",
+      "bytes": 164,
+      "same": true
+    },
+    {
+      "name": "one-fix",
+      "capture": "captures/one-fix.txt",
+      "bytes": 149,
+      "same": true
+    },
+    {
+      "name": "two-features",
+      "capture": "captures/two-features.txt",
+      "bytes": 142,
+      "same": true
+    }
+  ]
+}

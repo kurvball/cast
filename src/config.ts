@@ -97,7 +97,7 @@ function settle(value: unknown, file: string): CastConfig {
   return value as unknown as CastConfig;
 }
 
-async function importModule(file: string): Promise<Record<string, unknown>> {
+export async function importModule(file: string): Promise<Record<string, unknown>> {
   try {
     return (await import(pathToFileURL(file).href)) as Record<string, unknown>;
   } catch (error) {
@@ -110,23 +110,36 @@ async function importModule(file: string): Promise<Record<string, unknown>> {
   }
 }
 
-export async function loadProject(cwd: string): Promise<Project> {
+export interface Configured {
+  readonly root: string;
+  readonly configFile: string;
+  readonly config: CastConfig;
+}
+
+export async function configAt(cwd: string): Promise<Configured> {
   const configFile = findConfig(cwd);
   if (!configFile)
     throw new CastError(
       'no_config',
       'No cast.config.ts here or above. Write one that names your role modules: export default defineConfig({ roles: ["roles/*.ts"] }).',
     );
-  const root = path.dirname(configFile);
   const loaded = await importModule(configFile);
-  const config = settle(loaded.default, configFile);
-  const files = [
+  return { root: path.dirname(configFile), configFile, config: settle(loaded.default, configFile) };
+}
+
+export const roleFilesOf = ({ root, config }: Configured): string[] =>
+  [
     ...new Set(
       config.roles.flatMap((pattern) =>
         globSync(pattern, { cwd: root }).map((file) => path.resolve(root, file)),
       ),
     ),
   ].sort();
+
+export async function loadProject(cwd: string): Promise<Project> {
+  const configured = await configAt(cwd);
+  const { root, configFile, config } = configured;
+  const files = roleFilesOf(configured);
   if (files.length === 0)
     throw new CastError('config', `No module matches ${config.roles.join(', ')} in ${root}.`);
   const roles: Loaded[] = [];

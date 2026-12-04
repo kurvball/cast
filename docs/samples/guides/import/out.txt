@@ -1,0 +1,3 @@
+Wrote roles/release-notes.ts: the role release-notes, version 1, 4 fixed sections and 2 per-run sections.
+It tells its agent each capture byte for byte: first-release (164 bytes), one-fix (149 bytes), two-features (142 bytes).
+Next: give its inputs real names, build each per-run section from your data instead of its text, and run rolecast check.

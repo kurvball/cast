@@ -135,6 +135,30 @@ export const COMMANDS: readonly CommandSpec[] = [
     example: 'rolecast play developer --script scripts/finishes.json',
   },
   {
+    name: 'import',
+    synopsis: 'rolecast import <id> <capture-file>... [--out <file>] [--from <module>] [--json]',
+    says: 'Writes a new role from the exact text agents were told, one capture file each: the paragraphs every capture shares become fixed sections, the rest per-run sections, and each capture an example the role tells byte for byte.',
+    exits:
+      "0, 1 when the role written doesn't tell a capture byte for byte, or 2 when the id, a capture or the file is wrong.",
+    since: 'unreleased',
+    options: [
+      {
+        flag: '--out',
+        value: '<file>',
+        says: 'Where to write the role; by default roles/<id>.ts beside the config. Cast never writes over a file.',
+        since: 'unreleased',
+      },
+      {
+        flag: '--from',
+        value: '<module>',
+        says: 'The module the role imports Cast from; by default @kurvball/cast.',
+        since: 'unreleased',
+      },
+      { ...JSON_OPTION, since: 'unreleased' },
+    ],
+    example: 'rolecast import release-notes captures/one-fix.txt captures/three-features.txt',
+  },
+  {
     name: 'mcp',
     synopsis: 'rolecast mcp',
     says: 'Serves the project to agents over MCP on stdio: the tools list, render, check, validate and play, each answering with the JSON its command prints with --json.',

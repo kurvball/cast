@@ -83,7 +83,10 @@ An input file is `{"v": 1, "input": …, "options": {"claude-code": {"launch": {
 6. If the product keeps golden renderings, write them again on purpose and say so.
 
 When moving an existing prompt builder onto Cast, the rendering must equal the builder's output byte for byte for
-every fixture, every branch taken both ways, before the builder goes.
+every fixture, every branch taken both ways, before the builder goes. Start such a role with
+`pnpm exec rolecast import <id> <capture-file>... [--json]`: each file holds what the agent was told in one run, and
+the role it writes tells each of them byte for byte (shared paragraphs fixed, the rest `task.run` sections named
+`text1`…, each capture an example). Then rename its inputs and build those sections from real data.
 
 ## 5. Test without a model
 
