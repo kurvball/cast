@@ -31,7 +31,7 @@ an error, and lists the warnings.
 | `order`           | A fixed or per-project section comes after a per-run one                             |
 | `provider-schema` | A `providerSchema` whose properties, required fields or types differ from the schema |
 
-A tool name with `_` or `-` matches as a whole word. A one-word name such as `ask` matches only inside backticks, so
+A tool name with `_` or `-` matches as a whole word. A one-word name such as `wave` matches only inside backticks, so
 ordinary prose doesn't trip it. `cast.config.ts` can list names never to look for: `check: { ignoreToolNames: [...] }`.
 
 ## The lock

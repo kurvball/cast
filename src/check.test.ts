@@ -15,7 +15,7 @@ const rulesOf = (roles: Role<unknown>[], lock: Lock = {}, ignore: string[] = [])
   ).roles.map((each) => each.findings.map((finding) => `${finding.level} ${finding.rule}`));
 
 const shipIt = tool({ name: 'ship_it', description: 'Ships.', inputSchema: { type: 'object' } });
-const ask = tool({ name: 'ask', description: 'Asks.', inputSchema: { type: 'object' } });
+const wave = tool({ name: 'wave', description: 'Waves.', inputSchema: { type: 'object' } });
 
 describe('check', () => {
   it('finds a role told to call a tool another role declares and it does not', () => {
@@ -26,13 +26,13 @@ describe('check', () => {
   });
 
   it('matches a one-word tool name only inside backticks', () => {
-    expect(mentions('Please ask a friend.', 'ask')).toBe(false);
-    expect(mentions('Call `ask` with one question.', 'ask')).toBe(true);
+    expect(mentions('Please wave to a friend.', 'wave')).toBe(false);
+    expect(mentions('Call `wave` once.', 'wave')).toBe(true);
     expect(mentions('Call ship_it.', 'ship_it')).toBe(true);
     expect(mentions('Call reship_it.', 'ship_it')).toBe(false);
-    const asker = make({ id: 'asker', tools: [ask], told: [protocol('Call `ask`.'), ...told] });
-    const plain = make({ id: 'plain', told: [protocol('Ask yourself why.'), ...told] });
-    expect(rulesOf([asker, plain])[1]).not.toContain('error undeclared-tool');
+    const waver = make({ id: 'waver', tools: [wave], told: [protocol('Call `wave`.'), ...told] });
+    const plain = make({ id: 'plain', told: [protocol('Wave if you see us.'), ...told] });
+    expect(rulesOf([waver, plain])[1]).not.toContain('error undeclared-tool');
   });
 
   it('finds a contract that ends with a tool the role does not declare, and a function section with no example', () => {

@@ -42,7 +42,7 @@ describe('validate', () => {
 
   it('checks a final tool call: the tool, then its input against the tool’s schema', () => {
     expect(validate(ending, { tool: 'finish', input: { summary: 'Done.' } }).ok).toBe(true);
-    expect(validate(ending, { tool: 'ask', input: {} }).failures[0]!.code).toBe('wrong_tool');
+    expect(validate(ending, { tool: 'wave', input: {} }).failures[0]!.code).toBe('wrong_tool');
     expect(validate(ending, { summary: 'Done.' }).failures[0]!.code).toBe('wrong_tool');
     expect(validate(ending, { tool: 'finish', input: {} }).failures[0]).toMatchObject({ code: 'schema' });
   });
