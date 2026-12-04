@@ -515,14 +515,21 @@ describe('check', () => {
     ).toEqual([]);
   });
 
-  it('finds an example that renders for no engine', () => {
+  it('finds an example that renders for no engine, and not one that renders for the Agent SDK alone', () => {
     const lost = make({
       id: 'lost',
+      told: [identity('Only fixed.')],
+      defaults: { effort: 'extreme' },
+      examples: [{ name: 'e', input: {} }],
+    });
+    expect(rulesOf([lost])[0]).toContain('error renders-nowhere');
+    const sdkOnly = make({
+      id: 'sdk-only',
       told: [identity('Only fixed.')],
       defaults: { effort: 'high' },
       examples: [{ name: 'e', input: {} }],
     });
-    expect(rulesOf([lost])[0]).toContain('error renders-nowhere');
+    expect(rulesOf([sdkOnly])[0]).not.toContain('error renders-nowhere');
   });
 
   it('passes a clean project, and counts errors and warnings', () => {

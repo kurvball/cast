@@ -124,6 +124,7 @@ async function renderCommand(
   const rendering = render(role, input, target as Target, options);
   if (asJson) return { code: 0, out: json(rendering), err: '' };
   if (rendering.target === 'claude-code') return { code: 0, out: rendering.firstMessage, err: '' };
+  if (rendering.target === 'agent-sdk') return { code: 0, out: rendering.prompt, err: '' };
   if (rendering.target === 'messages') return { code: 0, out: json(rendering.body), err: '' };
   return { code: 0, out: json(rendering), err: '' };
 }

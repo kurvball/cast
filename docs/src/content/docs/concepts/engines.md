@@ -1,16 +1,17 @@
 ---
 title: Renderings and engines
-description: The three targets Cast renders for, what each gives, and what stays the product's.
+description: The four targets Cast renders for, what each gives, and what stays the product's.
 type: concepts
 sidebar:
   order: 2
 ---
 
-A rendering is what one engine takes, in that engine's own form. Cast renders for three:
+A rendering is what one engine takes, in that engine's own form. Cast renders for four:
 
 | Target        | Gives                                                       | The product then                                 |
 | ------------- | ----------------------------------------------------------- | ------------------------------------------------ |
 | `claude-code` | The first message, the arguments, and maybe a system prompt | Starts `claude`, runs its MCP server, watches it |
+| `agent-sdk`   | The prompt, and the options the Agent SDK's `query()` takes | Calls `query()` with its own process options     |
 | `messages`    | The request and the body                                    | Sends it, runs the tool loop, meters it          |
 | `fake`        | The text by placing, the tools, the contract                | Plays a script against it in tests               |
 

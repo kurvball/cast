@@ -102,6 +102,50 @@
             }
           },
           "x-added-in": "0.3.0"
+        },
+        "agent-sdk": {
+          "description": "The agent-sdk target's options.",
+          "x-added-in": "unreleased",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "effort": {
+              "enum": ["low", "medium", "high", "xhigh", "max"]
+            },
+            "systemPrompt": {
+              "enum": ["none", "append", "replace"]
+            },
+            "launch": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "settings": {
+                  "description": "The settings file's path.",
+                  "type": "string"
+                },
+                "toolServer": {
+                  "description": "The config of the MCP server that runs the role's tools, as the SDK takes it.",
+                  "type": "object"
+                },
+                "mcpServers": {
+                  "description": "Other MCP servers' configs, by name.",
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                },
+                "additionalDirectories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

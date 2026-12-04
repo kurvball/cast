@@ -102,6 +102,31 @@ describe('rolecast', () => {
     valid('render', (await run('render', 'developer', '--target', 'fake', '--json')).out);
   });
 
+  it('renders for the Agent SDK: the prompt as text, and the options query() takes with --json', async () => {
+    const text = await run('render', 'developer', '--target', 'agent-sdk', '--example', 'a first try');
+    const cli = await run('render', 'developer', '--target', 'claude-code', '--example', 'a first try');
+    expect(text.out).toBe(cli.out);
+    const json = await run(
+      'render',
+      'developer',
+      '--target',
+      'agent-sdk',
+      '--example',
+      'a first try',
+      '--json',
+    );
+    const rendering = valid('render', json.out) as {
+      target: string;
+      prompt: string;
+      options: { systemPrompt: unknown; allowedTools: string[]; settingSources: string[] };
+    };
+    expect(rendering.target).toBe('agent-sdk');
+    expect(rendering.prompt).toBe(text.out);
+    expect(rendering.options.systemPrompt).toEqual({ type: 'preset', preset: 'claude_code' });
+    expect(rendering.options.allowedTools[0]).toBe('mcp__workshop');
+    expect(rendering.options.settingSources).toEqual(['project', 'local']);
+  });
+
   it('plays fake scripts, exiting 1 when the run fails', async () => {
     const finishes = await run('play', 'developer', '--script', 'scripts/finishes.json', '--json');
     expect(finishes.code).toBe(0);

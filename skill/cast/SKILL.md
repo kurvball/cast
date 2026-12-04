@@ -6,7 +6,8 @@ description: Use in a project with a cast.config.ts, or when asked to write, cha
 # Cast
 
 Cast keeps what an agent is told in one place, a **role**, and renders it exactly for the engine that runs it: the
-Claude Code CLI (`claude-code`), the Messages API (`messages`), or a fake engine for tests (`fake`). It runs nothing.
+Claude Code CLI (`claude-code`), Claude's Agent SDK (`agent-sdk`, the prompt and the options `query()` takes), the
+Messages API (`messages`), or a fake engine for tests (`fake`). It runs nothing.
 The command is `rolecast`, never `cast` (that name belongs to other tools). Every command takes `--json` and prints one
 object whose schema is in `@kurvball/cast/schema/v1/`. Read the JSON, not the words.
 
