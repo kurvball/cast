@@ -1,6 +1,7 @@
 name: A run on the fake engine that fails, as rolecast play --json prints it
 describe: What a test reads when a step breaks the contract, with the step's failure and where in the input it is. A field that changes here changes for every reader of play.schema.json and run.schema.json.
 covers: ['src/command.ts', 'src/fake.ts', 'src/role.ts']
+contract: true
 run: cd contracts/project && { node ../../src/cli.ts play answerer --script scripts/stalls.json --example why --json > {{output}}/play.json; test $? -eq 1; } && test -s {{output}}/play.json
 output:
   file: play.json

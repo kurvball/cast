@@ -1,6 +1,7 @@
 name: A refusal, as every command prints it with --json
 describe: What a reader gets when a command refuses, here a role that doesn't exist. A field that changes here changes for every reader of error.schema.json.
 covers: ['src/command.ts', 'src/config.ts', 'src/errors.ts']
+contract: true
 run: cd contracts/project && { node ../../src/cli.ts render nosuch --target fake --json > {{output}}/refusal.json; test $? -eq 2; } && test -s {{output}}/refusal.json
 output:
   file: refusal.json

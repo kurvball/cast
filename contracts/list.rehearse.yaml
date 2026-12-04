@@ -1,6 +1,7 @@
 name: The roles, as rolecast list --json prints them
 describe: What an agent or a CI job reads to find a project's roles. A field that changes here changes for every reader of list.schema.json.
 covers: ['src/command.ts', 'src/config.ts', 'src/role.ts', 'src/lock.ts']
+contract: true
 run: cd contracts/project && node ../../src/cli.ts list --json > {{output}}/list.json && test -s {{output}}/list.json
 output:
   file: list.json
