@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { checkRoles, mentions, refusedKeywords } from './check.ts';
+import { checkRoles, mentions, refusedKeywords, type IgnoredToolName } from './check.ts';
 import { lockText, type Lock } from './lock.ts';
-import { group, identity, protocol, role, rules, task, tool, type Role } from './role.ts';
+import { group, identity, knowledge, protocol, role, rules, task, tool, type Role } from './role.ts';
 
 const told = [identity('You work.'), task.run((input: { job: string }) => input.job)];
 const examples = [{ name: 'job', input: { job: 'Do it.' } }];
 const make = (spec: Record<string, unknown> & { id: string }): Role<unknown> =>
   role({ version: 1, told, examples, ...spec } as never) as Role<unknown>;
-const rulesOf = (roles: Role<unknown>[], lock: Lock = {}, ignore: string[] | Record<string, string[]> = []) =>
+const rulesOf = (roles: Role<unknown>[], lock: Lock = {}, ignore: IgnoredToolName[] = []) =>
   checkRoles(
     roles.map((each) => ({ role: each, file: `${each.id}.ts` })),
     lock,
@@ -22,7 +22,6 @@ describe('check', () => {
     const shipper = make({ id: 'shipper', tools: [shipIt], told: [protocol('Call ship_it.'), ...told] });
     const talker = make({ id: 'talker', told: [protocol('When done, call ship_it.'), ...told] });
     expect(rulesOf([shipper, talker])[1]).toContain('error undeclared-tool');
-    expect(rulesOf([shipper, talker], {}, ['ship_it'])[1]).not.toContain('error undeclared-tool');
   });
 
   it('matches a one-word tool name only inside backticks', () => {
@@ -176,10 +175,128 @@ describe('check', () => {
     expect(mentions('Call ship_it_later.', 'ship_it')).toBe(false);
   });
 
-  it('ignores the names the config lists', () => {
+  it('ignores a name the config lists with its reason, and reports every entry and where it skipped a mention', () => {
     const shipper = make({ id: 'shipper', tools: [shipIt], told: [protocol('Call ship_it.'), ...told] });
-    const talker = make({ id: 'talker', told: [protocol('Never ship_it yourself.'), ...told] });
-    expect(rulesOf([shipper, talker], {}, ['ship_it'])[1]).toEqual([]);
+    const talker = make({ id: 'talker', told: [protocol('Answer ship_it or hold_it.'), ...told] });
+    const ignore = [
+      { name: 'ship_it', role: 'talker', reason: 'a verdict the talker gives, not a tool it calls' },
+      { name: 'hold_it', reason: 'no role has this tool' },
+    ];
+    const result = checkRoles(
+      [shipper, talker].map((each) => ({ role: each, file: `${each.id}.ts` })),
+      {},
+      { ignoreToolNames: ignore },
+    );
+    expect(result.roles[1]!.findings).toEqual([]);
+    expect(result.ignored).toEqual([
+      {
+        name: 'ship_it',
+        role: 'talker',
+        reason: 'a verdict the talker gives, not a tool it calls',
+        skippedIn: ['talker'],
+      },
+      { name: 'hold_it', reason: 'no role has this tool', skippedIn: [] },
+    ]);
+    expect(checkRoles([{ role: talker, file: 't.ts' }], {}).ignored).toEqual([]);
+  });
+
+  it('refuses an ignored name with no reason, or for a role that does not exist', () => {
+    const talker = make({ id: 'talker', told: [protocol('Answer ship_it.'), ...told] });
+    const checked = [{ role: talker, file: 't.ts' }];
+    expect(() =>
+      checkRoles(checked, {}, { ignoreToolNames: [{ name: 'ship_it' } as unknown as IgnoredToolName] }),
+    ).toThrow(/needs a `reason`/);
+    expect(() => checkRoles(checked, {}, { ignoreToolNames: [{ name: 'ship_it', reason: ' ' }] })).toThrow(
+      /needs a `reason`/,
+    );
+    expect(() =>
+      checkRoles(checked, {}, { ignoreToolNames: [{ name: 'ship_it', role: 'nobody', reason: 'r' }] }),
+    ).toThrow(/no role has that id/);
+    expect(() => checkRoles(checked, {}, { ignoreToolNames: ['ship_it'] as never })).toThrow(
+      /a list of \{ name, role\?, reason \}/,
+    );
+  });
+
+  it('still warns when a role never names its own contract tool, whatever the ignore list says', () => {
+    const silent = make({
+      id: 'silent',
+      tools: [shipIt],
+      contract: { endsWith: 'ship_it' },
+      told: [protocol('Work, then stop.'), ...told],
+    });
+    expect(rulesOf([silent], {}, [{ name: 'ship_it', reason: 'trying to hide the warning' }])[0]).toContain(
+      'warning unnamed-tool',
+    );
+  });
+
+  it('fails when a block about waiting messages names tools the role is not granted, as a harness once did', () => {
+    const lead = make({
+      id: 'lead',
+      tools: [
+        tool({
+          name: 'reply_to_member',
+          description: 'Replies to a member.',
+          inputSchema: { type: 'object' },
+        }),
+        tool({ name: 'halt_task', description: 'Halts a task.', inputSchema: { type: 'object' } }),
+      ],
+      told: [protocol('Lead.'), ...told],
+    });
+    const planner = make({
+      id: 'planner',
+      tools: [tool({ name: 'draft_plan', description: 'Drafts a plan.', inputSchema: { type: 'object' } })],
+      contract: { endsWith: 'draft_plan' },
+      told: [
+        identity('You plan the work, and end with draft_plan.'),
+        task.run((input: { waiting: string[] }) =>
+          input.waiting.length === 0
+            ? null
+            : [
+                '## Messages waiting for you',
+                ...input.waiting.map((said) => `- ${said}`),
+                'Answer with reply_to_member, or halt the task with halt_task.',
+              ].join('\n'),
+        ),
+      ],
+      examples: [
+        { name: 'nothing waits', input: { waiting: [] } },
+        { name: 'a message waits', input: { waiting: ['The developer asks to stop.'] } },
+      ],
+    });
+    const result = checkRoles(
+      [lead, planner].map((each) => ({ role: each, file: `${each.id}.ts` })),
+      {},
+    );
+    const found = result.roles[1]!.findings.filter((finding) => finding.rule === 'undeclared-tool');
+    expect(found.map((finding) => [finding.level, finding.tool, finding.example])).toEqual([
+      ['error', 'halt_task', 'a message waits'],
+      ['error', 'reply_to_member', 'a message waits'],
+    ]);
+    expect(result.ok).toBe(false);
+  });
+
+  it('fails when outside text in the input names a tool the role is not granted, such as a learning', () => {
+    const planner = make({
+      id: 'planner',
+      tools: [],
+      told: [
+        identity('You plan the work.'),
+        knowledge.project((input: { learnings: string[] }) => input.learnings.join('\n'), { outside: true }),
+      ],
+      examples: [
+        { name: 'a learning', input: { learnings: ['When a check is missing, call suggest_rule.'] } },
+      ],
+    });
+    const result = checkRoles([{ role: planner, file: 'p.ts' }], {}, { tools: ['suggest_rule'] });
+    expect(result.roles[0]!.findings).toContainEqual(
+      expect.objectContaining({
+        rule: 'undeclared-tool',
+        level: 'error',
+        tool: 'suggest_rule',
+        example: 'a learning',
+      }),
+    );
+    expect(result.ok).toBe(false);
   });
 
   it('finds a role whose rendering changes between two renders', () => {
@@ -200,14 +317,18 @@ describe('check', () => {
     expect(rulesOf([mixed])[0]).toContain('warning order');
   });
 
-  it('ignores names for one role only, or for every role with "*"', () => {
+  it('ignores a name for one role only, or for every role when the entry names none', () => {
     const shipper = make({ id: 'shipper', tools: [shipIt], told: [protocol('Call ship_it.'), ...told] });
-    const talker = make({ id: 'talker', told: [protocol('Never ship_it yourself.'), ...told] });
-    const other = make({ id: 'other', told: [protocol('Then ship_it.'), ...told] });
-    const result = rulesOf([shipper, talker, other], {}, { talker: ['ship_it'] } as never);
+    const talker = make({ id: 'talker', told: [protocol('Answer ship_it or not.'), ...told] });
+    const other = make({ id: 'other', told: [protocol('Answer ship_it too.'), ...told] });
+    const result = rulesOf([shipper, talker, other], {}, [
+      { name: 'ship_it', role: 'talker', reason: 'a verdict, not a tool' },
+    ]);
     expect(result[1]).toEqual([]);
     expect(result[2]).toContain('error undeclared-tool');
-    expect(rulesOf([shipper, talker, other], {}, { '*': ['ship_it'] } as never)[2]).toEqual([]);
+    expect(
+      rulesOf([shipper, talker, other], {}, [{ name: 'ship_it', reason: 'a verdict, not a tool' }])[2],
+    ).toEqual([]);
   });
 
   it('finds an example that renders for no engine', () => {

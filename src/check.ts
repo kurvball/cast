@@ -25,12 +25,23 @@ export interface RoleCheck {
   readonly findings: readonly Finding[];
 }
 
+export interface IgnoredToolName {
+  readonly name: string;
+  readonly role?: string;
+  readonly reason: string;
+}
+
+export interface Ignored extends IgnoredToolName {
+  readonly skippedIn: readonly string[];
+}
+
 export interface CheckResult {
   readonly v: 1;
   readonly ok: boolean;
   readonly errors: number;
   readonly warnings: number;
   readonly roles: readonly RoleCheck[];
+  readonly ignored: readonly Ignored[];
 }
 
 export interface Checked {
@@ -39,15 +50,43 @@ export interface Checked {
 }
 
 export interface CheckOptions {
-  readonly ignoreToolNames?: readonly string[] | Readonly<Record<string, readonly string[]>>;
+  readonly ignoreToolNames?: readonly IgnoredToolName[];
   readonly tools?: readonly string[];
 }
 
 export function ignoredFor(id: string, ignore: CheckOptions['ignoreToolNames']): Set<string> {
-  if (ignore === undefined) return new Set();
-  if (Array.isArray(ignore)) return new Set(ignore);
-  const byRole = ignore as Readonly<Record<string, readonly string[]>>;
-  return new Set([...(byRole['*'] ?? []), ...(byRole[id] ?? [])]);
+  return new Set(
+    (ignore ?? [])
+      .filter((entry) => entry.role === undefined || entry.role === id)
+      .map((entry) => entry.name),
+  );
+}
+
+export function ignoreProblems(ignore: unknown): string[] {
+  if (ignore === undefined) return [];
+  const shape =
+    "`check.ignoreToolNames` is a list of { name, role?, reason }: a word that is not a tool in that role's text, and why.";
+  if (!Array.isArray(ignore)) return [shape];
+  return ignore.flatMap((entry, i) => {
+    if (!isObject(entry)) return [`${shape} Entry ${i + 1} isn't an object.`];
+    const problems: string[] = [];
+    for (const key of Object.keys(entry))
+      if (key !== 'name' && key !== 'role' && key !== 'reason')
+        problems.push(
+          `\`check.ignoreToolNames\` entry ${i + 1} has \`${key}\`, which Cast doesn't read: name, role, reason.`,
+        );
+    if (typeof entry.name !== 'string' || entry.name.trim() === '')
+      problems.push(`\`check.ignoreToolNames\` entry ${i + 1} needs the \`name\` it ignores.`);
+    if (entry.role !== undefined && (typeof entry.role !== 'string' || entry.role.trim() === ''))
+      problems.push(
+        `\`check.ignoreToolNames\` entry ${i + 1}: \`role\` is one role's id, or left out for every role.`,
+      );
+    if (typeof entry.reason !== 'string' || entry.reason.trim() === '')
+      problems.push(
+        `\`check.ignoreToolNames\` entry ${i + 1}${typeof entry.name === 'string' ? ` (${entry.name})` : ''} needs a \`reason\`: why the name isn't a tool there.`,
+      );
+    return problems;
+  });
 }
 
 export const REFUSED_KEYWORDS = [
@@ -180,6 +219,7 @@ function findingsOf(
   all: readonly Checked[],
   lock: Lock,
   options: CheckOptions,
+  skipped: Set<string>,
 ): Finding[] {
   const findings: Finding[] = [];
   const add = (finding: Finding) => findings.push(finding);
@@ -197,13 +237,13 @@ function findingsOf(
     [
       ...all.flatMap(({ role: other }) => other.tools.map((tool) => tool.name)),
       ...(options.tools ?? []),
-    ].filter((name) => !declared.has(name) && !ignored.has(name)),
+    ].filter((name) => !declared.has(name)),
   );
   const qualified = new Map<string, Seen>();
   for (const each of seen) {
     for (const match of each.text.matchAll(/mcp__([A-Za-z0-9-]+)__([A-Za-z0-9_-]+)/g)) {
       const [server, name] = [match[1]!, match[2]!];
-      if (!ignored.has(name) && (!declared.has(name) || server !== role.toolServer) && !qualified.has(name)) {
+      if ((!declared.has(name) || server !== role.toolServer) && !qualified.has(name)) {
         qualified.set(name, each);
       }
     }
@@ -211,7 +251,8 @@ function findingsOf(
   for (const name of qualified.keys()) known.add(name);
   for (const name of [...known].sort()) {
     const where = qualified.get(name) ?? seen.find((each) => mentions(each.text, name));
-    if (where) {
+    if (where && ignored.has(name)) skipped.add(name);
+    if (where && !ignored.has(name)) {
       add({
         rule: 'undeclared-tool',
         level: 'error',
@@ -223,7 +264,7 @@ function findingsOf(
     }
   }
   const contract = role.contract;
-  if ('endsWith' in contract && declared.has(contract.endsWith) && !ignored.has(contract.endsWith)) {
+  if ('endsWith' in contract && declared.has(contract.endsWith)) {
     if (!seen.some((each) => mentions(each.text, contract.endsWith, true))) {
       add({
         rule: 'unnamed-tool',
@@ -363,16 +404,38 @@ function findingsOf(
 }
 
 export function checkRoles(all: readonly Checked[], lock: Lock, options: CheckOptions = {}): CheckResult {
-  const roles = all.map(({ role, file }) => ({
-    id: role.id,
-    version: role.version,
-    hash: role.hash,
-    file,
-    lock: lockStateOf(lock, role),
-    findings: findingsOf(role, all, lock, options),
+  const problems = ignoreProblems(options.ignoreToolNames);
+  const ids = new Set(all.map(({ role }) => role.id));
+  for (const entry of options.ignoreToolNames ?? [])
+    if (entry.role !== undefined && !ids.has(entry.role))
+      problems.push(`\`check.ignoreToolNames\` names the role "${entry.role}", and no role has that id.`);
+  if (problems.length > 0) throw new CastError('config', problems.join('\n'));
+  const skippedBy = new Map<string, Set<string>>();
+  const roles = all.map(({ role, file }) => {
+    const skipped = new Set<string>();
+    skippedBy.set(role.id, skipped);
+    return {
+      id: role.id,
+      version: role.version,
+      hash: role.hash,
+      file,
+      lock: lockStateOf(lock, role),
+      findings: findingsOf(role, all, lock, options, skipped),
+    };
+  });
+  const ignored = (options.ignoreToolNames ?? []).map((entry) => ({
+    name: entry.name,
+    ...(entry.role === undefined ? {} : { role: entry.role }),
+    reason: entry.reason,
+    skippedIn: roles
+      .filter(
+        (role) =>
+          (entry.role === undefined || entry.role === role.id) && skippedBy.get(role.id)!.has(entry.name),
+      )
+      .map((role) => role.id),
   }));
   const count = (level: Level) =>
     roles.reduce((sum, role) => sum + role.findings.filter((finding) => finding.level === level).length, 0);
   const errors = count('error');
-  return { v: 1, ok: errors === 0, errors, warnings: count('warning'), roles };
+  return { v: 1, ok: errors === 0, errors, warnings: count('warning'), roles, ignored };
 }

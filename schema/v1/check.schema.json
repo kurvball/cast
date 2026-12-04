@@ -21,6 +21,37 @@
       "type": "integer",
       "minimum": 0
     },
+    "ignored": {
+      "description": "Every name the config's check.ignoreToolNames tells check to skip, each with its reason and the roles where it skipped a mention, so a gate always sees what it ignores.",
+      "x-added-in": "unreleased",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "reason", "skippedIn"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The name check skips: a word in the text that is not a tool there.",
+            "type": "string"
+          },
+          "role": {
+            "description": "The one role it applies to; absent for every role.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the name isn't a tool there, as the config gives it.",
+            "type": "string"
+          },
+          "skippedIn": {
+            "description": "The ids of the roles where check skipped a mention of it; empty when it skipped nothing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
     "lock": {
       "description": "The lock file written, with --lock and nothing failing; else null.",
       "type": ["string", "null"]

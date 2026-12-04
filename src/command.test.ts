@@ -142,6 +142,68 @@ describe('rolecast', () => {
     });
   });
 
+  it('exits 1 on a role told about a tool it is not granted, and prints every ignored name with its reason', async () => {
+    const projectWith = (name: string, check: string) => {
+      const project = join(scratch, `granted-${name}`);
+      mkdirSync(join(project, 'roles'), { recursive: true });
+      writeFileSync(
+        join(project, 'roles', 'team.ts'),
+        [
+          `import { identity, protocol, role, task, tool } from ${JSON.stringify(SOURCE)};`,
+          "const stop = tool({ name: 'halt_task', description: 'Halts a task.', inputSchema: { type: 'object' } });",
+          'const waiting = task.run((input: { waiting: string }) => `## Messages waiting\\n- ${input.waiting}\\nHalt the task with halt_task.`);',
+          "const examples = [{ name: 'a message waits', input: { waiting: 'Please stop.' } }];",
+          "export const lead = role({ id: 'lead', version: 1, told: [identity('You lead.'), waiting], tools: [stop], examples });",
+          "export const planner = role({ id: 'planner', version: 1, told: [protocol('You plan.'), waiting], examples });",
+          '',
+        ].join('\n'),
+      );
+      writeFileSync(
+        join(project, 'cast.config.mjs'),
+        `export default { roles: ['roles/*.ts'], check: ${check} };\n`,
+      );
+      return project;
+    };
+    const failed = await command(['check', '--json'], { cwd: projectWith('none', '{}') });
+    expect(failed.code).toBe(1);
+    const said = valid('check', failed.out) as {
+      roles: { id: string; findings: { rule: string; tool: string }[] }[];
+    };
+    expect(said.roles.find((role) => role.id === 'planner')!.findings).toContainEqual(
+      expect.objectContaining({ rule: 'undeclared-tool', tool: 'halt_task' }),
+    );
+    expect(
+      await command(['check'], { cwd: projectWith('old', "{ ignoreToolNames: ['halt_task'] }") }),
+    ).toMatchObject({
+      code: 2,
+      err: expect.stringContaining('a list of { name, role?, reason }'),
+    });
+    const unreasoned = projectWith(
+      'unreasoned',
+      "{ ignoreToolNames: [{ name: 'halt_task', role: 'planner' }] }",
+    );
+    expect((await command(['check'], { cwd: unreasoned })).err).toContain('needs a `reason`');
+    const reasoned = projectWith(
+      'reasoned',
+      "{ ignoreToolNames: [{ name: 'halt_task', role: 'planner', reason: 'kept only to test the output' }] }",
+    );
+    const ignored = await command(['check', '--json'], { cwd: reasoned });
+    expect(valid('check', ignored.out)).toMatchObject({
+      ok: true,
+      ignored: [
+        {
+          name: 'halt_task',
+          role: 'planner',
+          reason: 'kept only to test the output',
+          skippedIn: ['planner'],
+        },
+      ],
+    });
+    expect((await command(['check'], { cwd: reasoned })).out).toContain(
+      'ignored halt_task in planner, because kept only to test the output: it skipped a mention in planner.',
+    );
+  });
+
   it('validates answers, exiting 1 when one fails', async () => {
     const good = await run('validate', 'idea-summary', 'answers/good.json', '--json');
     expect(good.code).toBe(0);
