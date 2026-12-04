@@ -1,0 +1,31 @@
+{
+  "v": 1,
+  "ok": true,
+  "errors": 0,
+  "warnings": 1,
+  "roles": [
+    {
+      "id": "developer",
+      "version": 1,
+      "hash": "bb0892c66a9cc427d6cf57ee98d8c27ba6d39b81f19857ee759ab29c9b84d0a4",
+      "file": "roles/developer.ts",
+      "lock": "new",
+      "findings": [
+        {
+          "rule": "order",
+          "level": "warning",
+          "says": "2 fixed or per-project top-level sections come after a per-run one, so a cached prefix or a system prompt would have to reorder the text."
+        }
+      ]
+    },
+    {
+      "id": "idea-summary",
+      "version": 1,
+      "hash": "7a813e048579987308394b7b4eab5c4d474acb5132c61ab03bf8491600cceb7b",
+      "file": "roles/idea-summary.ts",
+      "lock": "new",
+      "findings": []
+    }
+  ],
+  "lock": null
+}

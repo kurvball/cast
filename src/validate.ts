@@ -19,7 +19,7 @@ export interface Validation {
   readonly failures: readonly Failure[];
 }
 
-const ajv = new Ajv2020({ allErrors: true, strict: false });
+const ajv = new Ajv2020({ allErrors: true, strict: false, validateFormats: false });
 const compiled = new WeakMap<object, ValidateFunction>();
 
 function validatorOf(schema: JsonObject, owner: string): ValidateFunction {

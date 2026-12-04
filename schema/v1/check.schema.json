@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kurvball.github.io/cast/schema/v1/check.schema.json",
+  "title": "rolecast check --json",
+  "description": "Every role checked without a model: errors fail it (exit 1), warnings are listed.",
+  "type": "object",
+  "required": ["v", "ok", "errors", "warnings", "roles", "lock"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "errors": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "warnings": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "lock": {
+      "description": "The lock file written, with --lock and nothing failing; else null.",
+      "type": ["string", "null"]
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "hash", "file", "lock", "findings"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "hash": {
+            "$ref": "common.schema.json#/$defs/hash"
+          },
+          "file": {
+            "type": "string"
+          },
+          "lock": {
+            "enum": ["locked", "new", "raised", "unraised"]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["rule", "level", "says"],
+              "properties": {
+                "rule": {
+                  "description": "undeclared-tool, contract-tool, no-example, unstable, refused-keyword, unraised (errors); unnamed-tool, outside-text, order, provider-schema (warnings).",
+                  "type": "string"
+                },
+                "level": {
+                  "enum": ["error", "warning"]
+                },
+                "says": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

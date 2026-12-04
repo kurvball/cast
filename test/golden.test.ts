@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { render } from '../src/render.ts';
+import { developer } from '../examples/roles/developer.ts';
 import { ideaSummary } from '../examples/roles/idea-summary.ts';
 
 const GOLDEN = fileURLToPath(new URL('./golden/', import.meta.url));
@@ -28,6 +29,23 @@ describe('the example roles, byte for byte', () => {
       golden(`idea-summary.messages.${slug}.body.json`, JSON.stringify(rendering.body));
       golden(`idea-summary.messages.${slug}.request.json`, JSON.stringify(rendering.request));
       golden(`idea-summary.hash.txt`, `${ideaSummary.hash}\n`);
+    });
+  }
+  for (const example of developer.examples) {
+    it(`developer for Claude Code: ${example.name}`, () => {
+      const slug = example.name.replace(/\W+/g, '-');
+      const launch = {
+        settings: '/s.json',
+        toolServerConfig: '/workshop.json',
+        mcpConfig: ['/servers.json'],
+      };
+      const rendering = render(developer, example.input, 'claude-code', { 'claude-code': { launch } });
+      golden(`developer.claude-code.${slug}.message.txt`, rendering.firstMessage);
+      golden(
+        `developer.claude-code.${slug}.args.json`,
+        `${JSON.stringify(rendering.args.slice(0, -1), null, 2)}\n`,
+      );
+      golden(`developer.fake.${slug}.json`, JSON.stringify(render(developer, example.input, 'fake')));
     });
   }
 });

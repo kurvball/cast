@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "steps": [
+    {
+      "answer": {
+        "title": "Export the board as a spreadsheet",
+        "summary": "Let the team download the board."
+      }
+    }
+  ]
+}

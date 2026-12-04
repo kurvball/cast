@@ -18,7 +18,7 @@ export default defineConfig({
 | ------- | ------------------------------------------------------------------------------------------------------ |
 | `roles` | Role modules or glob patterns, from the config's folder. Every exported role in each module is a role. |
 | `lock`  | The lock file, `cast.lock.json` by default.                                                            |
-| `check` | From 0.3.0: `{ ignoreToolNames: [...] }`, names `check` never looks for in text.                       |
+| `check` | `{ ignoreToolNames: [...] }`, names `check` never looks for in text.                                   |
 
 Two roles with one id are refused. A key Cast doesn't read, or a value of the wrong type, gets one line saying which
 and what is wrong.

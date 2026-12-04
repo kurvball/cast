@@ -9,9 +9,9 @@ call, no tool, no budget.
 
 ## Status
 
-Cast is being built in phases toward 1.0.0, as [docs/plans/v1.md](docs/plans/v1.md) says. 0.2.0 holds roles, their
-rendering for the Messages API, hashes, `validate`, and `rolecast list`, `render` and `validate`. The Claude Code
-target, the fake engine and `rolecast check` come in 0.3.0.
+Cast is being built in phases toward 1.0.0, as [docs/plans/v1.md](docs/plans/v1.md) says. 0.3.0 holds roles, their
+renderings for Claude Code, the Messages API and a fake engine, hashes and the lock, and `rolecast list`, `render`,
+`check`, `validate` and `play`.
 
 ## An example
 

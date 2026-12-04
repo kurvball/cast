@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "start": "2026-12-03T10:00:00.000Z",
+  "stepMs": 30000,
+  "usage": { "inputTokens": 5200, "outputTokens": 840 },
+  "steps": [
+    {
+      "call": "share_plan",
+      "input": { "steps": ["Add a sort by date to list.ts", "Test it in list.test.ts"] }
+    },
+    {
+      "call": "hand_in",
+      "input": { "summary": "The list sorts by the date a book was added.", "proof": "pnpm test" }
+    }
+  ]
+}

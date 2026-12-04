@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kurvball.github.io/cast/schema/v1/fake-script.schema.json",
+  "title": "A fake script",
+  "description": "What the fake engine plays: tool calls, then an answer or a failure. Its start, step length and usage make the run record the same every time.",
+  "type": "object",
+  "required": ["v", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "role": {
+      "description": "The role it is for, for a reader.",
+      "type": "string"
+    },
+    "start": {
+      "description": "When the run starts, as ISO 8601. 2026-01-01T00:00:00.000Z by default.",
+      "type": "string"
+    },
+    "stepMs": {
+      "description": "How long each step takes, in milliseconds. 1000 by default.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputTokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outputTokens": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["call", "input"],
+            "additionalProperties": false,
+            "properties": {
+              "call": {
+                "description": "The tool's name.",
+                "type": "string"
+              },
+              "input": {
+                "description": "The tool's input."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["answer"],
+            "additionalProperties": false,
+            "properties": {
+              "answer": {
+                "description": "The final answer, for a contract with a schema."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["fail"],
+            "additionalProperties": false,
+            "properties": {
+              "fail": {
+                "description": "A failure code, such as timeout or refused.",
+                "type": "string"
+              },
+              "says": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

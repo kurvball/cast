@@ -43,6 +43,61 @@
               ]
             }
           }
+        },
+        "claude-code": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "effort": {
+              "type": "string"
+            },
+            "systemPrompt": {
+              "enum": ["none", "append", "replace"]
+            },
+            "launch": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "settings": {
+                  "description": "The settings file, for --settings.",
+                  "type": "string"
+                },
+                "toolServerConfig": {
+                  "description": "The MCP config of the server that runs the role's tools; with it comes --allowedTools mcp__<toolServer>.",
+                  "type": "string"
+                },
+                "mcpConfig": {
+                  "description": "Other MCP config files.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "addDirs": {
+                  "description": "Extra folders, for --add-dir.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "fake": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "effort": {
+              "type": "string"
+            }
+          }
         }
       }
     }

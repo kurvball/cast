@@ -10,14 +10,14 @@
       "$ref": "common.schema.json#/$defs/v"
     },
     "target": {
-      "description": "The engine it is for: messages from 0.2.0; claude-code and fake from 0.3.0.",
+      "description": "The engine it is for.",
       "enum": ["claude-code", "messages", "fake"]
     },
     "role": {
       "$ref": "common.schema.json#/$defs/roleRef"
     },
     "hash": {
-      "description": "The hash of what the engine gets. For messages, the SHA-256 of the body's exact JSON bytes.",
+      "description": "The hash of what the engine gets. messages: the SHA-256 of the body's exact JSON bytes. claude-code: the first message, the system prompt, the model, effort and tool settings, not the per-launch file names. fake: the text, tools, contract, model and effort.",
       "$ref": "common.schema.json#/$defs/hash"
     },
     "sections": {
@@ -36,6 +36,63 @@
       "description": "messages: the request, then model, the role's native options and max_tokens.",
       "type": "object",
       "required": ["messages", "model", "max_tokens"]
+    },
+    "firstMessage": {
+      "description": "claude-code: the first message, the last argument after --.",
+      "type": "string"
+    },
+    "systemPrompt": {
+      "description": "claude-code, when asked: the fixed and per-project sections, for --append-system-prompt or --system-prompt.",
+      "type": "object",
+      "required": ["mode", "text"],
+      "properties": {
+        "mode": {
+          "enum": ["append", "replace"]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "args": {
+      "description": "claude-code: the arguments for claude, from the first flag to the message.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "text": {
+      "description": "fake: the fixed and per-project text, and the per-run text.",
+      "type": "object",
+      "required": ["stable", "run"],
+      "properties": {
+        "stable": {
+          "type": ["string", "null"]
+        },
+        "run": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "tools": {
+      "description": "fake: each tool's name and input schema.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "inputSchema"]
+      }
+    },
+    "contract": {
+      "description": "fake: the role's contract.",
+      "type": "object"
+    },
+    "model": {
+      "description": "fake: the model, if the role or the options give one.",
+      "type": ["string", "null"]
+    },
+    "effort": {
+      "description": "fake: the effort, if the role or the options give one.",
+      "type": ["string", "null"]
     }
   },
   "allOf": [
@@ -49,6 +106,30 @@
       },
       "then": {
         "required": ["request", "body"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "claude-code"
+          }
+        }
+      },
+      "then": {
+        "required": ["firstMessage", "args"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "fake"
+          }
+        }
+      },
+      "then": {
+        "required": ["text", "tools", "contract", "model", "effort"]
       }
     }
   ]
