@@ -51,6 +51,10 @@ export function branchOf(): string {
   return process.env.GITHUB_REF_NAME || run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { quiet: true });
 }
 
+export function releasable(branch: string, main: string = MAIN): boolean {
+  return branch === main || branch.startsWith('release/');
+}
+
 export function distTagOf(branch: string, version: string, main: string = MAIN): string {
   return branch === main ? 'latest' : `release-${version.split('.')[0]}.x`;
 }
@@ -71,6 +75,11 @@ function release(): void {
   const notes = changelogSection(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), manifest.version);
   if (!notes) throw new Error(`CHANGELOG.md has no section for ${manifest.version}.`);
   const branch = branchOf();
+  if (!releasable(branch)) {
+    throw new Error(
+      `${branch} isn't ${MAIN} or a release/ line: only those release, once their Version Packages pull request is merged.`,
+    );
+  }
   const released = succeeds('gh', ['release', 'view', tag]);
   const published =
     !npm ||

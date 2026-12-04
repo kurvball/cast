@@ -15,7 +15,7 @@ an error, and lists the warnings.
 
 | Rule              | Fails when                                                                                                                                                   |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `undeclared-tool` | A role's text names a tool it isn't granted: one another role declares, one `check.tools` lists, or any `mcp__server__tool`, from whatever section writes it |
+| `undeclared-tool` | What a role's agent reads names a tool it isn't granted, from any section, its end or a tool's description: see below                                        |
 | `contract-tool`   | A contract ends with a tool the role doesn't declare                                                                                                         |
 | `no-example`      | A role has per-project or per-run sections and no example                                                                                                    |
 | `unstable`        | Rendering an example twice gives different bytes                                                                                                             |
@@ -35,20 +35,31 @@ an error, and lists the warnings.
 
 ## A tool the agent is told about and not granted
 
-An agent told to call a tool it doesn't have tries, fails, and loses the turn. `check` reads the text every example
-renders, every section of it, so it finds the name wherever it comes from: a fixed sentence, a block that lists waiting
-messages and what to do about them, or outside text in the input, such as a learning someone wrote. It is an error,
-and `rolecast check` exits 1.
+An agent told to call a tool it doesn't have tries, fails, and loses the turn. `check` reads everything the agent
+reads: the text every example renders, every section of it, the role's `end`, and each tool's description. So it finds
+the name wherever it comes from: a fixed sentence, a block that lists waiting messages and what to do about them, or
+outside text in the input, such as a learning someone wrote. It is an error, and `rolecast check` exits 1.
 
-`check` knows a name is a tool when a role declares it, when it is qualified (`mcp__shop__refund`), or when
-`cast.config.ts` lists it in `check.tools`. List every tool your product runs there, so a name no role declares is
-caught too. A tool name with `_` or `-` matches as a whole word. A one-word name such as `wave` matches only inside
-backticks, so ordinary prose doesn't trip it.
+`check` knows a name is a tool when:
+
+- a role of the project declares it;
+- it is qualified, `mcp__<server>__<tool>`, whatever the server's name;
+- `cast.config.ts` lists it in `check.tools`;
+- or, while `check.tools` is unset, the text calls it: "call `suggest_rule`", "invoke ship_it", "the ship_it tool". A
+  name the text calls this way needs `_` or `-`, or backticks.
+
+List every tool your product runs in `check.tools`. Then that list decides, and a name the text calls is a tool only
+when the list has it. A tool name with `_` or `-` matches as a whole word. A one-word name such as `wave` matches in
+backticks (`` `wave` `` or `` `wave()` ``), after "call" or "invoke", or as "the wave tool", so ordinary prose doesn't
+trip it.
+
+A role is granted the tools it declares, on its own tool server, and what its Claude Code options allow
+(`native['claude-code'].allowedTools`, a whole server with `mcp__<server>`), less what they disallow.
 
 Fix the role, never the check: grant the tool, or stop naming it. When a word is truly not a tool in that text, such
-as a verdict the agent answers with that shares a tool's name, `check.ignoreToolNames` takes it with the reason. Every
-entry is printed on every run, with the roles where it skipped a mention, and in `--json` as `ignored`, so a gate never
-hides one:
+as a verdict the agent answers with that shares a tool's name, `check.ignoreToolNames` takes it with the reason. An
+entry never hides a qualified name, which is always a tool. Every entry is printed on every run, with the roles where
+it skipped a mention, and in `--json` as `ignored`, so a gate never hides one:
 
 ```text title="Terminal"
 shipper v1  c3afa6f91cdf  new

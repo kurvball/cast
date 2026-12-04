@@ -77,6 +77,10 @@ export function ignoreProblems(ignore: unknown): string[] {
         );
     if (typeof entry.name !== 'string' || entry.name.trim() === '')
       problems.push(`\`check.ignoreToolNames\` entry ${i + 1} needs the \`name\` it ignores.`);
+    else if (!/^[A-Za-z0-9_-]+$/.test(entry.name))
+      problems.push(
+        `\`check.ignoreToolNames\` entry ${i + 1}: "${entry.name}" isn't one word of letters, digits, _ and -.`,
+      );
     if (entry.role !== undefined && (typeof entry.role !== 'string' || entry.role.trim() === ''))
       problems.push(
         `\`check.ignoreToolNames\` entry ${i + 1}: \`role\` is one role's id, or left out for every role.`,
@@ -85,6 +89,14 @@ export function ignoreProblems(ignore: unknown): string[] {
       problems.push(
         `\`check.ignoreToolNames\` entry ${i + 1}${typeof entry.name === 'string' ? ` (${entry.name})` : ''} needs a \`reason\`: why the name isn't a tool there.`,
       );
+    const twice = ignore.findIndex(
+      (other, j) =>
+        j < i &&
+        isObject(other) &&
+        other.name === entry.name &&
+        (other.role ?? null) === (entry.role ?? null),
+    );
+    if (twice !== -1) problems.push(`\`check.ignoreToolNames\` entry ${i + 1} repeats entry ${twice + 1}.`);
     return problems;
   });
 }
@@ -104,14 +116,33 @@ export const REFUSED_KEYWORDS = [
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const QUALIFIED = /mcp__[A-Za-z0-9-]+__/g;
+const QUALIFIED = /mcp__[A-Za-z0-9_-]+?__(?=[A-Za-z0-9_-])/g;
+const QUALIFIED_TOOL = /mcp__([A-Za-z0-9_-]+?)__([A-Za-z0-9_-]+)/g;
+const CALL = '(?:[Cc]all(?:s|ing)?|[Ii]nvok(?:e|es|ing))\\s+(?:the\\s+)?';
 
 export function mentions(text: string, name: string, loose = false): boolean {
   const plain = text.replace(QUALIFIED, '');
   const word = `(?<![A-Za-z0-9_-])${escape(name)}(?![A-Za-z0-9_-])`;
   if (loose) return new RegExp(word, 'i').test(plain);
   if (/[_-]/.test(name)) return new RegExp(word).test(plain);
-  return new RegExp(`\`${escape(name)}\``).test(plain);
+  return [
+    `\`${escape(name)}[\`(]`,
+    `${CALL}${escape(name)}(?![A-Za-z0-9_-])`,
+    `(?<![A-Za-z0-9_-])${escape(name)}\\s+tool\\b`,
+  ].some((pattern) => new RegExp(pattern).test(plain));
+}
+
+export function calledNames(text: string): string[] {
+  const plain = text.replace(QUALIFIED, '');
+  const found = new Set<string>();
+  const tool = '[A-Za-z][A-Za-z0-9]*(?:[_-][A-Za-z0-9]+)+';
+  for (const pattern of [
+    `${CALL}\`?(${tool})(?![A-Za-z0-9_-])`,
+    `${CALL}\`([A-Za-z][A-Za-z0-9_-]*)[\`(]`,
+    `(?<![A-Za-z0-9_-])\`?(${tool})\`?\\s+tool\\b`,
+  ])
+    for (const match of plain.matchAll(new RegExp(pattern, 'g'))) found.add(match[1]!);
+  return [...found];
 }
 
 interface Seen {
@@ -120,20 +151,40 @@ interface Seen {
   readonly text: string;
 }
 
+function placeOf(where: Seen): string {
+  const place =
+    where.section === 'end'
+      ? "The role's end"
+      : where.section.startsWith('the description of ')
+        ? `The description of the tool "${where.section.slice('the description of '.length)}"`
+        : `The section "${where.section}"`;
+  return `${place}${where.example === null ? '' : ` (example "${where.example}")`}`;
+}
+
 function seenIn(role: Role<unknown>): Seen[] {
-  if (role.examples.length === 0) {
-    const names = sectionNames(role.told);
-    return sectionsOf(role.told).flatMap((section, i) =>
-      section.text === null ? [] : [{ example: null, section: names[i]!, text: section.text }],
-    );
-  }
-  return role.examples.flatMap((example) =>
-    writeTold(role, example.input).sections.map((section) => ({
-      example: example.name,
-      section: section.name,
-      text: section.text,
+  const told: Seen[] =
+    role.examples.length === 0
+      ? sectionsOf(role.told).flatMap((section, i) =>
+          section.text === null
+            ? []
+            : [{ example: null, section: sectionNames(role.told)[i]!, text: section.text }],
+        )
+      : role.examples.flatMap((example) =>
+          writeTold(role, example.input).sections.map((section) => ({
+            example: example.name,
+            section: section.name,
+            text: section.text,
+          })),
+        );
+  return [
+    ...told,
+    ...(role.end === '' ? [] : [{ example: null, section: 'end', text: role.end }]),
+    ...role.tools.map((tool) => ({
+      example: null,
+      section: `the description of ${tool.name}`,
+      text: tool.description,
     })),
-  );
+  ];
 }
 
 export function refusedKeywords(schema: JsonValue, at = ''): string[] {
@@ -233,35 +284,45 @@ function findingsOf(
     });
   }
   const seen = seenIn(role);
-  const known = new Set(
-    [
-      ...all.flatMap(({ role: other }) => other.tools.map((tool) => tool.name)),
-      ...(options.tools ?? []),
-    ].filter((name) => !declared.has(name)),
-  );
-  const qualified = new Map<string, Seen>();
+  const native = role.native['claude-code'];
+  const base = (entry: string) => entry.replace(/\(.*$/, '');
+  const allowed = new Set((native?.allowedTools ?? []).map(base));
+  const disallowed = new Set((native?.disallowedTools ?? []).map(base));
+  const granted = (name: string) => (declared.has(name) || allowed.has(name)) && !disallowed.has(name);
+  const grantedOn = (server: string, name: string) =>
+    !disallowed.has(`mcp__${server}__${name}`) &&
+    !disallowed.has(`mcp__${server}`) &&
+    ((server === role.toolServer && granted(name)) ||
+      allowed.has(`mcp__${server}__${name}`) ||
+      allowed.has(`mcp__${server}`));
+  const known = new Set([
+    ...all.flatMap(({ role: other }) => other.tools.map((tool) => tool.name)),
+    ...(options.tools ?? []),
+    ...(options.tools === undefined ? seen.flatMap((each) => calledNames(each.text)) : []),
+  ]);
+  const found = new Map<string, { where: Seen; qualified: boolean }>();
   for (const each of seen) {
-    for (const match of each.text.matchAll(/mcp__([A-Za-z0-9-]+)__([A-Za-z0-9_-]+)/g)) {
+    for (const match of each.text.matchAll(QUALIFIED_TOOL)) {
       const [server, name] = [match[1]!, match[2]!];
-      if ((!declared.has(name) || server !== role.toolServer) && !qualified.has(name)) {
-        qualified.set(name, each);
-      }
+      if (!grantedOn(server, name) && !found.has(name)) found.set(name, { where: each, qualified: true });
     }
   }
-  for (const name of qualified.keys()) known.add(name);
   for (const name of [...known].sort()) {
-    const where = qualified.get(name) ?? seen.find((each) => mentions(each.text, name));
-    if (where && ignored.has(name)) skipped.add(name);
-    if (where && !ignored.has(name)) {
-      add({
-        rule: 'undeclared-tool',
-        level: 'error',
-        says: `The section "${where.section}"${where.example === null ? '' : ` (example "${where.example}")`} names the tool "${name}", ${declared.has(name) ? "on a server that isn't its tool server" : "which this role doesn't declare"}: the agent would be told to call a tool it can't.`,
-        tool: name,
-        section: where.section,
-        ...(where.example === null ? {} : { example: where.example }),
-      });
-    }
+    if (found.has(name) || granted(name)) continue;
+    const where = seen.find((each) => mentions(each.text, name));
+    if (where === undefined) continue;
+    if (ignored.has(name)) skipped.add(name);
+    else found.set(name, { where, qualified: false });
+  }
+  for (const [name, { where, qualified }] of [...found].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    add({
+      rule: 'undeclared-tool',
+      level: 'error',
+      says: `${placeOf(where)} names the tool "${name}", ${qualified && declared.has(name) ? "on a server that isn't its tool server" : "which this role isn't granted"}: the agent would be told to call a tool it can't.`,
+      tool: name,
+      section: where.section,
+      ...(where.example === null ? {} : { example: where.example }),
+    });
   }
   const contract = role.contract;
   if ('endsWith' in contract && declared.has(contract.endsWith)) {
@@ -405,6 +466,7 @@ function findingsOf(
 
 export function checkRoles(all: readonly Checked[], lock: Lock, options: CheckOptions = {}): CheckResult {
   const problems = ignoreProblems(options.ignoreToolNames);
+  if (problems.length > 0) throw new CastError('config', problems.join('\n'));
   const ids = new Set(all.map(({ role }) => role.id));
   for (const entry of options.ignoreToolNames ?? [])
     if (entry.role !== undefined && !ids.has(entry.role))

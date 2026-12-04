@@ -299,6 +299,106 @@ describe('check', () => {
     expect(result.ok).toBe(false);
   });
 
+  it('finds a qualified tool on a server whose name has an underscore, and never lets a word ignore hide one', () => {
+    const shipper = make({ id: 'shipper', tools: [shipIt], told: [protocol('Call ship_it.'), ...told] });
+    const caller = make({ id: 'caller', told: [protocol('Call mcp__my_server__ship_it.'), ...told] });
+    const zapper = make({ id: 'zapper', told: [protocol('Call mcp__other_srv__zap_now.'), ...told] });
+    expect(rulesOf([shipper, caller, zapper])[1]).toContain('error undeclared-tool');
+    expect(rulesOf([shipper, caller, zapper])[2]).toContain('error undeclared-tool');
+    const ignored = [{ name: 'ship_it', reason: 'a verdict word elsewhere' }];
+    expect(rulesOf([shipper, caller], {}, ignored)[1]).toContain('error undeclared-tool');
+  });
+
+  it("reads the role's end and its tools' descriptions, not only its sections", () => {
+    const shipper = make({ id: 'shipper', tools: [shipIt], told: [protocol('Call ship_it.'), ...told] });
+    const ended = make({ id: 'ended', end: '\nWhen done, call ship_it.' });
+    const described = make({
+      id: 'described',
+      tools: [
+        tool({
+          name: 'note_it',
+          description: 'Notes it. Then call ship_it.',
+          inputSchema: { type: 'object' },
+        }),
+      ],
+    });
+    const result = checkRoles(
+      [shipper, ended, described].map((each) => ({ role: each, file: `${each.id}.ts` })),
+      {},
+    );
+    expect(result.roles[1]!.findings).toContainEqual(
+      expect.objectContaining({ rule: 'undeclared-tool', tool: 'ship_it', section: 'end' }),
+    );
+    expect(result.roles[2]!.findings).toContainEqual(
+      expect.objectContaining({
+        rule: 'undeclared-tool',
+        tool: 'ship_it',
+        section: 'the description of note_it',
+      }),
+    );
+  });
+
+  it('finds a one-word tool called, in backticks with arguments, or named as a tool', () => {
+    for (const text of [
+      'Call `wave()`.',
+      'Then `wave({ hand: "left" })`.',
+      'Use the wave tool.',
+      'Call wave when done.',
+    ])
+      expect(mentions(text, 'wave'), text).toBe(true);
+    for (const text of ['Wave if you see us.', 'A wave of changes.', 'wavelength'])
+      expect(mentions(text, 'wave'), text).toBe(false);
+  });
+
+  it('without check.tools, takes a tool-shaped name the text calls as a tool, so one role alone still fails', () => {
+    const alone = make({
+      id: 'alone',
+      told: [protocol('When a rule is missing, call suggest_rule.'), ...told],
+    });
+    expect(rulesOf([alone])[0]).toContain('error undeclared-tool');
+    const listed = checkRoles([{ role: alone, file: 'a.ts' }], {}, { tools: ['draft_plan'] });
+    expect(listed.ok).toBe(true);
+  });
+
+  it('counts a tool granted through allowedTools, and fails one taken away by disallowedTools', () => {
+    const native = (claudeCode: Record<string, unknown>) => ({ 'claude-code': claudeCode });
+    const allowed = make({
+      id: 'allowed',
+      native: native({ allowedTools: ['mcp__other__zap', 'WebSearch'] }),
+      told: [protocol('Call mcp__other__zap, or `WebSearch`.'), ...told],
+    });
+    expect(rulesOf([allowed])[0]).not.toContain('error undeclared-tool');
+    const server = make({
+      id: 'server',
+      native: native({ allowedTools: ['mcp__other'] }),
+      told: [protocol('Call mcp__other__zap.'), ...told],
+    });
+    expect(rulesOf([server])[0]).not.toContain('error undeclared-tool');
+    const taken = make({
+      id: 'taken',
+      toolServer: 'shop',
+      tools: [shipIt],
+      native: native({ disallowedTools: ['mcp__shop__ship_it'] }),
+      told: [protocol('Call mcp__shop__ship_it.'), ...told],
+    });
+    expect(rulesOf([taken])[0]).toContain('error undeclared-tool');
+  });
+
+  it('refuses a broken ignore list before it reads any role, with a CastError', () => {
+    const talker = make({ id: 'talker', told: [protocol('Answer ship_it.'), ...told] });
+    const checked = [{ role: talker, file: 't.ts' }];
+    const refused = (ignore: unknown) => () =>
+      checkRoles(checked, {}, { ignoreToolNames: ignore as IgnoredToolName[] });
+    expect(refused([null])).toThrow(/Entry 1 isn't an object/);
+    expect(refused([{ name: ' ship_it', reason: 'r' }])).toThrow(/isn't one word/);
+    expect(
+      refused([
+        { name: 'ship_it', role: 'talker', reason: 'r' },
+        { name: 'ship_it', role: 'talker', reason: 'again' },
+      ]),
+    ).toThrow(/entry 2 repeats entry 1/);
+  });
+
   it('finds a role whose rendering changes between two renders', () => {
     let count = 0;
     const ticking = make({ id: 'ticking', told: [identity('I.'), task.run(() => `Tick ${(count += 1)}`)] });

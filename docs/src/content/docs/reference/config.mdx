@@ -45,7 +45,8 @@ export default defineConfig({ roles: ['roles/*.ts'], lock: 'agents/cast.lock.jso
 <Since v="0.3.0" />
 
 A list of every tool name your product runs. Default none. `rolecast check` then fails a role whose text names one of
-them that the role doesn't declare, even when no other role declares it.
+them that the role isn't granted, even when no other role declares it. While it is unset, `check` also takes a
+tool-shaped name the text calls ("call `suggest_rule`") as a tool; once it is set, this list decides.
 
 ```ts title="cast.config.ts"
 export default defineConfig({ roles: ['roles/*.ts'], check: { tools: ['deploy_app', 'open_ticket'] } });
@@ -56,8 +57,9 @@ export default defineConfig({ roles: ['roles/*.ts'], check: { tools: ['deploy_ap
 <Since v="0.3.0" />
 
 A list of `{ name, role?, reason }`: a word `check` skips in one role's text (`role`, its id), or in every role's when
-`role` is left out, and why it isn't a tool there. Default none. Every entry needs a reason, and a `role` that no role
-has is refused. Each entry is printed on every run, with the roles where it skipped a mention, and in `--json` as
+`role` is left out, and why it isn't a tool there. Default none. Every entry needs a reason; a name that isn't one
+word, a repeated entry and a `role` that no role has are refused. An entry never skips a qualified
+`mcp__<server>__<tool>`, which is always a tool. Each entry is printed on every run, with the roles where it skipped a mention, and in `--json` as
 `ignored`. It is for a word that shares a tool's name and isn't one, such as a verdict the agent answers with; never for
 a tool a role is told to call and lacks.
 

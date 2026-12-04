@@ -41,6 +41,10 @@ public API:
 | A new export, target, command, flag, config key or optional output field; a new `check` warning                                                                                          | **minor** |
 | A fix that keeps every rendering, shape and meaning                                                                                                                                      | **patch** |
 
+Before 1.0.0, Cast follows semver's rule for 0.x: a change this table calls major is released as a minor, and its
+changeset starts with "Breaking:" and says what a user does about it. That includes a stricter `check`, a config key
+whose shape changes, and a v1 schema's `$id`. From 1.0.0 on, the table holds as written.
+
 A rendering that was wrong (it differed from what the engine takes, or from what the docs say) is fixed in a patch or a
 minor, and the changeset says which renderings change, so a product knows which hashes to renew.
 

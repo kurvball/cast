@@ -43,7 +43,9 @@ examples take, so the role's examples should take them all too.
   why, and give them no fixture.
 - A turn the product types into a session that is already running isn't a first message. Cast 1.0 renders first
   messages, so list those ways apart.
-- Words that depend on the platform a build targets, such as "this Mac", are captured again as that build.
+- Words that depend on the platform a build targets, such as "this Mac", are captured again as that build. If the role
+  reads them from a constant the build sets, its hash differs per platform too, and a lock written on one fails
+  `check` on the other: pass them in the role's input instead, so every build hashes the same.
 - Text that shows only for some inputs is per-run text, even when its words never change: write it as a per-run
   function that returns it or `null`.
 - When two kinds of start get different tools, they are two roles, and the product picks one per start.

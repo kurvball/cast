@@ -54,6 +54,8 @@ export {
   type CheckOptions,
   type CheckResult,
   type Finding,
+  type Ignored,
+  type IgnoredToolName,
   type RoleCheck,
 } from './check.ts';
 export {
