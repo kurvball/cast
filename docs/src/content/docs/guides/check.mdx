@@ -6,6 +6,9 @@ sidebar:
   order: 5
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import gateAnswer from '../../../../samples/guides/gate/out.json?raw';
+
 `rolecast check` checks every role without calling a model, over the text each of its examples renders. It exits 1 on
 an error, and lists the warnings.
 
@@ -70,6 +73,34 @@ talker v1  2d8859805a90  new
 ignored ship_it in talker, because a verdict the talker gives, not a tool it calls: it skipped a mention in talker.
 2 roles: 0 errors, 0 warnings, 1 ignored name.
 ```
+
+## Answer a pull request's gate
+
+`rolecast check --gate` prints one gate answer instead: the JSON a pull request report reads from every Kurvball tool. With `--since`, it also shows what each agent is told that changed since that commit.
+
+1. Fetch the base, so git has it: `actions/checkout` with `fetch-depth: 0`.
+2. Run `rolecast check --gate --since origin/<base>`. It compares with the commit where your branch left the base.
+3. Hand its output to the report. It exits 0 when `ok` is true, and 1 when it is false.
+
+The following run is on a branch that adds "Removed" to the notes role's headings, and raises its version:
+
+<Code
+  code={`$ pnpm exec rolecast check --gate --since HEAD\n${gateAnswer}`}
+  lang="console"
+  title="Terminal"
+/>
+
+- `ok` is false when `check` finds an error. A change to what an agent is told doesn't fail the gate on its own.
+- `summary` is the line a report shows in its list of gates.
+- `details` is Markdown: the findings, the roles whose words changed with their versions, and a diff of what each
+  example's agent is told.
+- Each finding is an annotation on its role file, on the line that names the tool when there is one. Each role that
+  changed is a `notice`. An annotation's `id` stays the same from run to run.
+
+To compare, `--since` finds where your branch left that commit, checks it out inside the project in `.rolecast/`, so
+its role modules resolve their imports through your `node_modules` as yours do, renders its roles, and removes the
+checkout, even when a run fails or is stopped. A package a base role imports therefore comes from your installed
+version, not the base's. `--gate` writes nothing else, so it takes no `--lock` or `--json`.
 
 ## The lock
 

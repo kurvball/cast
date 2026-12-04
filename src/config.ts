@@ -33,6 +33,14 @@ export const defineConfig = (config: CastConfig): CastConfig => config;
 const NAMES = ['cast.config.ts', 'cast.config.mts', 'cast.config.js', 'cast.config.mjs'];
 const KEYS = new Set(['roles', 'lock', 'check']);
 
+export function findConfigIn(folder: string): string | null {
+  for (const name of NAMES) {
+    const file = path.join(folder, name);
+    if (existsSync(file)) return file;
+  }
+  return null;
+}
+
 export function findConfig(from: string): string | null {
   let folder = path.resolve(from);
   for (;;) {

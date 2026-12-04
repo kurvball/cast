@@ -5,6 +5,7 @@ import { loadProject, roleNamed, type Project } from './config.ts';
 import { CastError } from './errors.ts';
 import { isObject } from './json.ts';
 import { checkRoles } from './check.ts';
+import { changesOf, gateAnswer, toldAt, toldOf } from './gate.ts';
 import { play, readScript } from './fake.ts';
 import { lockStateOf, readLock, writeLock } from './lock.ts';
 import { render, TARGETS, type RenderOptions, type Target } from './render.ts';
@@ -160,6 +161,23 @@ async function validateCommand(
   };
 }
 
+async function gateCommand(project: Project, since: string | undefined): Promise<Said> {
+  const result = checkRoles(
+    project.roles.map(({ role, file }) => ({ role, file: path.relative(project.root, file) })),
+    readLock(project.lockFile),
+    project.config.check ?? {},
+  );
+  const changes =
+    since === undefined
+      ? null
+      : changesOf(
+          project.roles.map(({ role, file }) => toldOf(role, path.relative(project.root, file))),
+          await toldAt(project, since),
+        );
+  const answer = gateAnswer(project, result, changes);
+  return { code: answer.ok ? 0 : 1, out: json(answer), err: '' };
+}
+
 async function checkCommand(project: Project, writeTheLock: boolean, asJson: boolean): Promise<Said> {
   const lock = readLock(project.lockFile);
   const result = checkRoles(
@@ -252,7 +270,7 @@ export async function command(args: readonly string[], context: Context): Promis
   }
   if (name === '--version' || name === '-v' || name === 'version')
     return { code: 0, out: `${VERSION}\n`, err: '' };
-  const asJson = rest.includes('--json');
+  const asJson = rest.includes('--json') && !rest.includes('--gate');
   try {
     if (name === 'list') {
       parseArgs(rest, [], ['json']);
@@ -269,7 +287,16 @@ export async function command(args: readonly string[], context: Context): Promis
       );
     }
     if (name === 'check') {
-      const parsed = parseArgs(rest, [], ['json', 'lock']);
+      const parsed = parseArgs(rest, ['since'], ['json', 'lock', 'gate']);
+      if (parsed.flags.has('gate')) {
+        if (parsed.flags.has('lock') || parsed.flags.has('json'))
+          throw new CastError(
+            'usage',
+            '`--gate` answers a pull request’s gate and writes nothing: it takes `--since`, and no `--lock` or `--json`.',
+          );
+        return await gateCommand(await loadProject(context.cwd), parsed.values.get('since'));
+      }
+      if (parsed.values.has('since')) throw new CastError('usage', '`--since` goes with `--gate`.');
       return await checkCommand(await loadProject(context.cwd), parsed.flags.has('lock'), asJson);
     }
     if (name === 'play') {

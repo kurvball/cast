@@ -9,3 +9,4 @@ docs/src/content/docs/reference/json.mdx
 docs/src/content/docs/changelog.mdx
 test/golden/
 docs/samples/tutorial/out/
+docs/samples/guides/gate/out.json
