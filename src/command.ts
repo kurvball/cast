@@ -185,13 +185,17 @@ async function checkCommand(project: Project, writeTheLock: boolean, asJson: boo
     `${role.id} v${role.version}  ${role.hash.slice(0, 12)}  ${role.lock}`,
     ...role.findings.map((finding) => `  ${finding.level} ${finding.rule}: ${finding.says}`),
   ]);
-  const summary = `${result.roles.length} ${result.roles.length === 1 ? 'role' : 'roles'}: ${result.errors} ${result.errors === 1 ? 'error' : 'errors'}, ${result.warnings} ${result.warnings === 1 ? 'warning' : 'warnings'}.`;
+  const ignoredLines = result.ignored.map(
+    (entry) =>
+      `ignored ${entry.name} in ${entry.role ?? 'every role'}, because ${entry.reason}: ${entry.skippedIn.length === 0 ? 'it skipped nothing, so remove it' : `it skipped a mention in ${entry.skippedIn.join(', ')}`}.`,
+  );
+  const summary = `${result.roles.length} ${result.roles.length === 1 ? 'role' : 'roles'}: ${result.errors} ${result.errors === 1 ? 'error' : 'errors'}, ${result.warnings} ${result.warnings === 1 ? 'warning' : 'warnings'}${result.ignored.length === 0 ? '' : `, ${result.ignored.length} ignored ${result.ignored.length === 1 ? 'name' : 'names'}`}.`;
   const lockLine = wrote
     ? `Wrote ${path.relative(project.root, project.lockFile)}.`
     : writeTheLock
       ? 'The lock was not written: fix the errors first.'
       : '';
-  const text = [...lines, summary, ...(lockLine ? [lockLine] : [])].join('\n');
+  const text = [...lines, ...ignoredLines, summary, ...(lockLine ? [lockLine] : [])].join('\n');
   return result.ok ? { code, out: `${text}\n`, err: '' } : { code, out: '', err: `${text}\n` };
 }
 

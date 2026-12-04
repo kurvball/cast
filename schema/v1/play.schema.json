@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kurvball.github.io/cast/schema/v1/play.schema.json",
+  "$id": "https://cast.kurvball.ca/schema/v1/play.schema.json",
   "title": "rolecast play --json",
   "description": "A fake script played against a role on the fake engine: each step, and the run record. It exits 1 when the run fails.",
   "x-added-in": "0.3.0",

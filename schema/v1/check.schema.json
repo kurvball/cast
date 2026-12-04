@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kurvball.github.io/cast/schema/v1/check.schema.json",
+  "$id": "https://cast.kurvball.ca/schema/v1/check.schema.json",
   "title": "rolecast check --json",
   "description": "Every role checked without a model: errors fail it (exit 1), warnings are listed.",
   "x-added-in": "0.3.0",
@@ -20,6 +20,37 @@
     "warnings": {
       "type": "integer",
       "minimum": 0
+    },
+    "ignored": {
+      "description": "Every name the config's check.ignoreToolNames tells check to skip, each with its reason and the roles where it skipped a mention, so a gate always sees what it ignores.",
+      "x-added-in": "unreleased",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "reason", "skippedIn"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The name check skips: a word in the text that is not a tool there.",
+            "type": "string"
+          },
+          "role": {
+            "description": "The one role it applies to; absent for every role.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the name isn't a tool there, as the config gives it.",
+            "type": "string"
+          },
+          "skippedIn": {
+            "description": "The ids of the roles where check skipped a mention of it; empty when it skipped nothing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
     },
     "lock": {
       "description": "The lock file written, with --lock and nothing failing; else null.",
@@ -54,21 +85,9 @@
               "required": ["rule", "level", "says"],
               "properties": {
                 "rule": {
-                  "description": "Errors: undeclared-tool, contract-tool, no-example, unstable, renders-nowhere, refused-keyword (a warning for a role that never renders for the Messages API), unraised, lowered. Warnings: unnamed-tool (the contract's own tool), outside-text, order, provider-schema.",
-                  "enum": [
-                    "contract-tool",
-                    "lowered",
-                    "no-example",
-                    "order",
-                    "outside-text",
-                    "provider-schema",
-                    "refused-keyword",
-                    "renders-nowhere",
-                    "undeclared-tool",
-                    "unnamed-tool",
-                    "unraised",
-                    "unstable"
-                  ]
+                  "description": "The rule, one lowercase word or words joined by hyphens, so a new rule needs no new schema. Errors: undeclared-tool, contract-tool, no-example, unstable, renders-nowhere, refused-keyword (a warning for a role that never renders for the Messages API), unraised, lowered. Warnings: unnamed-tool (the contract's own tool), unknown-tool (a snake_case name the text calls that no role declares, while check.tools is unset), outside-text, order, provider-schema.",
+                  "type": "string",
+                  "pattern": "^[a-z]+(-[a-z]+)*$"
                 },
                 "level": {
                   "enum": ["error", "warning"]
@@ -83,6 +102,16 @@
                 "section": {
                   "description": "The section the finding is about.",
                   "type": "string"
+                },
+                "end": {
+                  "description": "True when the finding is in the role's end, the text after the last section.",
+                  "const": true,
+                  "x-added-in": "unreleased"
+                },
+                "description": {
+                  "description": "The tool whose description the finding is in.",
+                  "type": "string",
+                  "x-added-in": "unreleased"
                 },
                 "example": {
                   "description": "The example whose rendering showed it.",

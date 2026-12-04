@@ -7,7 +7,7 @@ describe('the v1 schemas', () => {
     const samples = readdirSync(`${SCHEMA_DIR}samples`);
     for (const name of schemaNames()) {
       const schema = JSON.parse(readFileSync(`${SCHEMA_DIR}${name}.schema.json`, 'utf8')) as { $id: string };
-      expect(schema.$id).toBe(`https://kurvball.github.io/cast/schema/v1/${name}.schema.json`);
+      expect(schema.$id).toBe(`https://cast.kurvball.ca/schema/v1/${name}.schema.json`);
       const validator = schemaValidator(name);
       if (name === 'common') continue;
       const sample = samples.find((file) => file === `${name}.json`);

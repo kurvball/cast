@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     branches: [main, 'release/*']
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref }}
@@ -11,6 +12,7 @@ concurrency:
 jobs:
   release:
     name: Version Packages PR, or release
+    if: github.ref_name == 'main' || startsWith(github.ref_name, 'release/')
     runs-on: ubuntu-latest
     permissions:
       contents: write

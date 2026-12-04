@@ -103,7 +103,10 @@ See also [Test with the fake engine](/guides/fake/).
 
 <Since v="0.3.0" />
 
-`checkRoles(roles, lock, options?): CheckResult`. What `rolecast check` runs, as a function: each role's findings.
+`checkRoles(roles, lock, options?): CheckResult`. What `rolecast check` runs, as a function: each role's findings,
+and `ignored`, every entry of `options.ignoreToolNames` with the roles where it skipped a mention. `options` is the
+config's `check`: `{ tools?, ignoreToolNames? }`. An ignored name without a reason, or for a role that doesn't exist,
+throws.
 
 ```ts title="src/check.ts"
 const result = checkRoles([{ role: notes, file: 'roles/notes.ts' }], readLock('cast.lock.json'));

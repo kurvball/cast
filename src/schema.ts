@@ -22,7 +22,7 @@ export function schemaValidator(name: string): ValidateFunction {
     compiled = new Map(
       schemaNames().map((each) => [
         each,
-        ajv.getSchema(`https://kurvball.github.io/cast/schema/v1/${each}.schema.json`)!,
+        ajv.getSchema(`https://cast.kurvball.ca/schema/v1/${each}.schema.json`)!,
       ]),
     );
   }

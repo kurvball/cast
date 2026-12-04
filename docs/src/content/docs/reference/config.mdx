@@ -15,7 +15,7 @@ import { defineConfig } from '@kurvball/cast';
 export default defineConfig({
   roles: ['roles/*.ts'],
   lock: 'cast.lock.json',
-  check: { tools: ['deploy_app'], ignoreToolNames: ['wait_here'] },
+  check: { tools: ['deploy_app', 'open_ticket'] },
 });
 ```
 
@@ -45,7 +45,8 @@ export default defineConfig({ roles: ['roles/*.ts'], lock: 'agents/cast.lock.jso
 <Since v="0.3.0" />
 
 A list of every tool name your product runs. Default none. `rolecast check` then fails a role whose text names one of
-them that the role doesn't declare, even when no other role declares it.
+them that the role isn't granted, even when no other role declares it. While it is unset, a snake_case name the text
+calls ("call suggest_rule") that no role declares is an `unknown-tool` warning; once it is set, this list decides.
 
 ```ts title="cast.config.ts"
 export default defineConfig({ roles: ['roles/*.ts'], check: { tools: ['deploy_app', 'open_ticket'] } });
@@ -55,15 +56,29 @@ export default defineConfig({ roles: ['roles/*.ts'], check: { tools: ['deploy_ap
 
 <Since v="0.3.0" />
 
-A list of tool names `check` never looks for in text, or a list per role id, with `*` for every role. Default none. Use
-it for a tool whose name is also an ordinary word in a role's prompts.
+A list of `{ name, role?, reason }`: a word `check` skips in one role's text (`role`, its id), or in every role's when
+`role` is left out, and why it isn't a tool there. Default none. Every entry needs a reason; a name that isn't one
+word, a repeated entry and a `role` that no role has are refused. An entry never skips a qualified
+`mcp__<server>__<tool>`, which is always a tool. Each entry is printed on every run, with the roles where it skipped a mention, and in `--json` as
+`ignored`. It is for a word that shares a tool's name and isn't one, such as a verdict the agent answers with; never for
+a tool a role is told to call and lacks.
 
 ```ts title="cast.config.ts"
 export default defineConfig({
   roles: ['roles/*.ts'],
-  check: { ignoreToolNames: { '*': ['wait_here'], reviewer: ['approve'] } },
+  check: {
+    ignoreToolNames: [
+      {
+        name: 'approve',
+        role: 'reviewer',
+        reason: 'a verdict the reviewer answers with, not a tool it calls',
+      },
+    ],
+  },
 });
 ```
+
+Before 0.4.0 it was a list of names, or a list per role id, with no reason.
 
 ## TypeScript that Node can't strip
 

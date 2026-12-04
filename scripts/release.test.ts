@@ -3,7 +3,7 @@ import { changelogSection, tidyChangelog } from './changelog.ts';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { distTagOf, recordRelease } from './release.ts';
+import { distTagOf, recordRelease, releasable } from './release.ts';
 
 const KEPT = [
   '# Changelog',
@@ -154,5 +154,14 @@ describe('the first release', () => {
     expect(tidied.text).toBe(
       '# Changelog\n\nEvery version of Cast, newest first.\n\n## 0.1.0\n\n_Released 2026-12-04._\n\n### Minor Changes\n\n- The bar.\n',
     );
+  });
+});
+
+describe('the branches that release', () => {
+  it('releases from main and a release line only, never from the Version Packages branch', () => {
+    expect(releasable('main')).toBe(true);
+    expect(releasable('release/1.x')).toBe(true);
+    expect(releasable('changeset-release/main')).toBe(false);
+    expect(releasable('phase/4-variants')).toBe(false);
   });
 });

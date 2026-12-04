@@ -1,10 +1,19 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COMMANDS } from '../../src/usage.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CONTENT = fileURLToPath(new URL('../src/content/docs/', import.meta.url));
+const PUBLIC_SCHEMAS = fileURLToPath(new URL('../public/schema/v1/', import.meta.url));
 const EDIT = 'https://github.com/kurvball/cast/edit/main';
 
 interface Page {
@@ -188,9 +197,10 @@ function json(): string[] {
     });
   return [
     'Every command that takes `--json` prints one JSON object on stdout and nothing else. Each carries `"v": 1` and has',
-    'a JSON Schema in `schema/v1/`, shipped in the package as `@kurvball/cast/schema/v1/<name>.schema.json`. A refusal',
-    'prints `{"v": 1, "ok": false, "error": {"code", "says"}}`. A new optional field is added within v1; a field that',
-    'changes or goes is a new folder, `schema/v2/`, and a major release.',
+    'a JSON Schema in `schema/v1/`, shipped in the package as `@kurvball/cast/schema/v1/<name>.schema.json` and served',
+    'at its `$id`, `https://cast.kurvball.ca/schema/v1/<name>.schema.json`. A refusal prints',
+    '`{"v": 1, "ok": false, "error": {"code", "says"}}`. A new optional field is added within v1; a field that changes or',
+    'goes is a new folder, `schema/v2/`, and a major release.',
     '',
     ...sections,
   ];
@@ -206,6 +216,16 @@ function changelog(): string[] {
   ];
 }
 
+function publishSchemas(): void {
+  const folder = join(ROOT, 'schema', 'v1');
+  rmSync(PUBLIC_SCHEMAS, { recursive: true, force: true });
+  mkdirSync(PUBLIC_SCHEMAS, { recursive: true });
+  for (const file of readdirSync(folder).filter((each) => each.endsWith('.schema.json'))) {
+    copyFileSync(join(folder, file), join(PUBLIC_SCHEMAS, file));
+  }
+}
+
+publishSchemas();
 page(
   {
     path: 'reference/cli.mdx',
