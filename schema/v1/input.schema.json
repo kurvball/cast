@@ -88,7 +88,7 @@
               }
             }
           },
-          "x-added-in": "unreleased"
+          "x-added-in": "0.3.0"
         },
         "fake": {
           "type": "object",
@@ -101,7 +101,7 @@
               "type": "string"
             }
           },
-          "x-added-in": "unreleased"
+          "x-added-in": "0.3.0"
         }
       }
     }
