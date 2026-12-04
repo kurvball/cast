@@ -132,7 +132,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     synopsis: 'rolecast mcp',
     says: 'Serves the project to agents over MCP on stdio: the tools list, render, check, validate and play, each answering with the JSON its command prints with --json.',
     exits: '0 when the client closes it, or 2 when it is given an option.',
-    since: 'unreleased',
+    since: '1.4.0',
     options: [],
     example: 'rolecast mcp',
   },
