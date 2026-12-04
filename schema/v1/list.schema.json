@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kurvball.github.io/cast/schema/v1/list.schema.json",
+  "title": "rolecast list --json",
+  "description": "The project's roles, each with its version, hash and lock state.",
+  "type": "object",
+  "required": ["v", "roles"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/v" },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "hash", "file", "lock", "parts", "tools", "contract", "examples"],
+        "properties": {
+          "id": { "type": "string" },
+          "version": { "type": "integer", "minimum": 1 },
+          "hash": { "$ref": "common.schema.json#/$defs/hash" },
+          "file": { "description": "The role's module, from the config's folder.", "type": "string" },
+          "lock": {
+            "description": "locked: as the lock holds it. new: not in the lock. raised: a new version. unraised: the hash changed and the version didn't.",
+            "enum": ["locked", "new", "raised", "unraised"]
+          },
+          "parts": {
+            "description": "The parts its sections belong to, each once, in order.",
+            "type": "array",
+            "items": { "$ref": "common.schema.json#/$defs/part" }
+          },
+          "tools": {
+            "description": "The names of the tools it declares.",
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "contract": {
+            "description": "How it answers: final JSON, a tool it ends with, or nothing Cast checks.",
+            "enum": ["schema", "endsWith", "none"]
+          },
+          "examples": {
+            "description": "The names of its examples.",
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

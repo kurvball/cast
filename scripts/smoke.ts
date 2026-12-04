@@ -58,7 +58,42 @@ function smoke(): void {
       ],
       project,
     );
-    process.stdout.write(`Smoke: ${tarball} installs, and rolecast ${manifest.version} runs from it.\n`);
+    mkdirSync(join(project, 'roles'));
+    writeFileSync(join(project, 'cast.config.ts'), "export default { roles: ['roles/*.ts'] };\n");
+    writeFileSync(
+      join(project, 'roles', 'greeter.ts'),
+      [
+        "import { identity, role, task } from '@kurvball/cast';",
+        '',
+        'export const greeter = role({',
+        "  id: 'greeter',",
+        '  version: 1,',
+        "  told: [identity('You greet people.'), task.run((input: { name: string }) => `Greet ${input.name}.`)],",
+        "  defaults: { model: 'claude-haiku-5-5', maxTokens: 100 },",
+        "  examples: [{ name: 'Ada', input: { name: 'Ada' } }],",
+        '});',
+        '',
+      ].join('\n'),
+    );
+    const listed = JSON.parse(must(bin, ['list', '--json'], project)) as { roles: { id: string }[] };
+    assert.deepEqual(
+      listed.roles.map((role) => role.id),
+      ['greeter'],
+    );
+    const rendered = JSON.parse(
+      must(bin, ['render', 'greeter', '--target', 'messages', '--json'], project),
+    ) as {
+      body: { system: string; messages: { content: { text: string }[] }[] };
+    };
+    assert.equal(rendered.body.system, 'You greet people.');
+    assert.equal(rendered.body.messages[0]?.content[0]?.text, 'Greet Ada.');
+    assert.ok(
+      existsSync(join(installed, 'schema', 'v1', 'render.schema.json')),
+      'the package has no schema/v1/',
+    );
+    process.stdout.write(
+      `Smoke: ${tarball} installs, rolecast ${manifest.version} runs from it, and it renders a role.\n`,
+    );
   } finally {
     if (KEEP) process.stdout.write(`Kept ${work}\n`);
     else rmSync(work, { recursive: true, force: true });

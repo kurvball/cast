@@ -1,6 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import { defineProject } from 'vitest/config';
 
 export default defineProject({
+  resolve: {
+    alias: { '@kurvball/cast': fileURLToPath(new URL('./src/index.ts', import.meta.url)) },
+  },
   test: {
     name: '@kurvball/cast',
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'test/**/*.test.ts'],

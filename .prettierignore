@@ -7,3 +7,4 @@ docs/.astro/
 docs/src/content/docs/reference/cli.md
 docs/src/content/docs/reference/json.md
 docs/src/content/docs/changelog.md
+test/golden/

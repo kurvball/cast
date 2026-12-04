@@ -1,21 +1,110 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, describe, expect, it } from 'vitest';
 import { command } from './command.ts';
+import { schemaValidator } from './schema.ts';
 import { VERSION } from './version.ts';
 
+const EXAMPLES = fileURLToPath(new URL('../examples/', import.meta.url));
+const scratch = mkdtempSync(join(tmpdir(), 'cast-command-'));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+const run = (...args: string[]) => command(args, { cwd: EXAMPLES });
+
+function valid(schema: string, out: string): unknown {
+  const value = JSON.parse(out) as unknown;
+  const validator = schemaValidator(schema);
+  expect(validator(value), JSON.stringify(validator.errors)).toBe(true);
+  return value;
+}
+
 describe('rolecast', () => {
-  it('prints its usage for help, and with no command', () => {
-    expect(command(['help'])).toMatchObject({ code: 0, err: '' });
-    expect(command([]).out).toContain('Usage: rolecast <command>');
+  it('prints its usage and its version', async () => {
+    expect((await run('help')).out).toContain('Usage: rolecast <command>');
+    expect(await run('--version')).toEqual({ code: 0, out: `${VERSION}\n`, err: '' });
   });
 
-  it('prints the version package.json holds', () => {
-    expect(command(['--version'])).toEqual({ code: 0, out: `${VERSION}\n`, err: '' });
-    expect(VERSION).toMatch(/^\d+\.\d+\.\d+/);
+  it('refuses a command or an option it does not know with exit code 2', async () => {
+    expect(await run('nope')).toMatchObject({
+      code: 2,
+      err: expect.stringContaining('doesn\'t know the command "nope"'),
+    });
+    expect(await run('list', '--nope')).toMatchObject({ code: 2, err: expect.stringContaining('--nope') });
   });
 
-  it('refuses a command it does not know with exit code 2', () => {
-    const said = command(['nope']);
+  it('lists the roles, as JSON the list schema describes', async () => {
+    const said = await run('list', '--json');
+    expect(said.code).toBe(0);
+    const listed = valid('list', said.out) as { roles: { id: string; lock: string; file: string }[] };
+    expect(listed.roles.map((role) => [role.id, role.file])).toEqual([
+      ['idea-summary', 'roles/idea-summary.ts'],
+    ]);
+    expect((await run('list')).out).toMatch(/^idea-summary v1 {2}[0-9a-f]{12}/);
+  });
+
+  it('renders a role for the Messages API from an example or an input file', async () => {
+    const example = await run(
+      'render',
+      'idea-summary',
+      '--target',
+      'messages',
+      '--example',
+      'a short idea',
+      '--json',
+    );
+    const rendering = valid('render', example.out) as { body: { model: string } };
+    expect(rendering.body.model).toBe('claude-haiku-5-5');
+    const fromFile = await run(
+      'render',
+      'idea-summary',
+      '--target=messages',
+      '--input',
+      'inputs/sonnet.json',
+      '--json',
+    );
+    expect(
+      (valid('render', fromFile.out) as { body: { model: string; max_tokens: number } }).body,
+    ).toMatchObject({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 2000,
+    });
+    valid('input', readFileSync(join(EXAMPLES, 'inputs/sonnet.json'), 'utf8'));
+    const plain = await run('render', 'idea-summary', '--target', 'messages');
+    expect(JSON.parse(plain.out)).toEqual((valid('render', example.out) as { body: unknown }).body);
+  });
+
+  it('validates answers, exiting 1 when one fails', async () => {
+    const good = await run('validate', 'idea-summary', 'answers/good.json', '--json');
+    expect(good.code).toBe(0);
+    expect(valid('validate', good.out)).toMatchObject({ ok: true });
+    const bad = await run('validate', 'idea-summary', 'answers/bad.json', '--json');
+    expect(bad.code).toBe(1);
+    expect(valid('validate', bad.out)).toMatchObject({ ok: false, failures: [{ code: 'schema' }] });
+    expect((await run('validate', 'idea-summary', 'answers/bad.json')).err).toContain(
+      "doesn't meet idea-summary's contract",
+    );
+  });
+
+  it('refuses, as JSON the error schema describes, what it cannot do', async () => {
+    for (const args of [
+      ['render', 'nobody', '--target', 'messages', '--json'],
+      ['render', 'idea-summary', '--target', 'telepathy', '--json'],
+      ['render', 'idea-summary', '--target', 'messages', '--example', 'none', '--json'],
+    ]) {
+      const said = await run(...args);
+      expect(said.code, args.join(' ')).toBe(2);
+      valid('error', said.out);
+    }
+    const nowhere = await command(['list', '--json'], { cwd: scratch });
+    expect(valid('error', nowhere.out)).toMatchObject({ error: { code: 'no_config' } });
+  });
+
+  it('says what is wrong with a config, key by key', async () => {
+    writeFileSync(join(scratch, 'cast.config.mjs'), "export default { roles: [], rolez: ['x'] };\n");
+    const said = await command(['list'], { cwd: scratch });
     expect(said.code).toBe(2);
-    expect(said.err).toContain('doesn\'t know the command "nope"');
+    expect(said.err).toContain("`rolez` isn't a key Cast reads");
+    expect(said.err).toContain('`roles` is a list of role modules');
   });
 });

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kurvball.github.io/cast/schema/v1/render.schema.json",
+  "title": "rolecast render --json",
+  "description": "A role rendered for one engine. Cast sends nothing; the product sends it.",
+  "type": "object",
+  "required": ["v", "target", "role", "hash", "sections"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/v" },
+    "target": { "description": "The engine it is for.", "enum": ["messages"] },
+    "role": { "$ref": "common.schema.json#/$defs/roleRef" },
+    "hash": {
+      "description": "The hash of what the engine gets: for messages, the canonical JSON of the body.",
+      "$ref": "common.schema.json#/$defs/hash"
+    },
+    "sections": {
+      "description": "Every section written, in order.",
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/sectionRef" }
+    },
+    "request": {
+      "description": "messages: the request without its settings (messages, system, thinking, output_config, tools).",
+      "type": "object",
+      "required": ["messages"]
+    },
+    "body": {
+      "description": "messages: the request, then model, the role's native options and max_tokens.",
+      "type": "object",
+      "required": ["messages", "model", "max_tokens"]
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "target": { "const": "messages" } } },
+      "then": { "required": ["request", "body"] }
+    }
+  ]
+}

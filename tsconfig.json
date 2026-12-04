@@ -15,5 +15,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["src", "scripts", "docs/scripts", "vitest.config.ts", "ashlar.config.ts"]
+  "include": ["src", "scripts", "test", "examples", "docs/scripts", "vitest.config.ts", "ashlar.config.ts"]
 }

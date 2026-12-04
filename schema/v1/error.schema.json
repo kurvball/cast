@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kurvball.github.io/cast/schema/v1/error.schema.json",
+  "title": "A refusal",
+  "description": "What any command prints with --json when it can't do what it was asked. It exits 2 when the command, the config or a role is wrong.",
+  "type": "object",
+  "required": ["v", "ok", "error"],
+  "properties": {
+    "v": { "$ref": "common.schema.json#/$defs/v" },
+    "ok": { "const": false },
+    "error": {
+      "type": "object",
+      "required": ["code", "says"],
+      "properties": {
+        "code": {
+          "description": "A stable word for the kind of refusal: usage, no_config, config, no_role, role, write, render, input, lock.",
+          "type": "string",
+          "pattern": "^[a-z][a-z_]*$"
+        },
+        "says": { "description": "What went wrong and what to do, in plain words.", "type": "string" }
+      }
+    }
+  }
+}
