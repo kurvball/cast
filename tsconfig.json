@@ -15,7 +15,8 @@
     "allowImportingTsExtensions": true,
     "types": ["node"],
     "paths": {
-      "@kurvball/cast": ["./src/index.ts"]
+      "@kurvball/cast": ["./src/index.ts"],
+      "@kurvball/cast/schema/v1/*": ["./schema/v1/*"]
     }
   },
   "include": [

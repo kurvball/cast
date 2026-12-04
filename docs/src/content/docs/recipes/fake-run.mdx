@@ -1,0 +1,19 @@
+---
+title: Play a fake run in a test
+description: A test that plays a script against a role on the fake engine, with no model, and checks the run record.
+type: recipes
+sidebar:
+  order: 2
+---
+
+import { Code } from '@astrojs/starlight/components';
+import test from '../../../../samples/recipes/fake-run.test.ts?raw';
+
+You want a test to say whether a role's plumbing holds: the agent's tool calls reach tools it has, with inputs their
+schemas accept, and the run ends the way the contract says.
+
+The following test plays one step against the `notes` role and checks the record.
+
+<Code code={test} lang="ts" title="test/notes-run.test.ts" />
+
+[Test with the fake engine](/guides/fake/) lists every step a script takes and every failure code.

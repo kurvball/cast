@@ -73,6 +73,7 @@ export default defineConfig({
           label: 'Do',
           items: [
             { label: 'Guides', items: [{ autogenerate: { directory: 'guides' } }] },
+            { label: 'Recipes', items: [{ autogenerate: { directory: 'recipes' } }] },
             { label: 'Examples', items: [{ autogenerate: { directory: 'examples' } }] },
           ],
         },
@@ -89,6 +90,7 @@ export default defineConfig({
                 { label: 'Versions and releases', link: '/reference/versioning/' },
               ],
             },
+            { label: 'Upgrade', items: [{ autogenerate: { directory: 'upgrade' } }] },
             { label: 'Changelog', link: '/changelog/' },
           ],
         },

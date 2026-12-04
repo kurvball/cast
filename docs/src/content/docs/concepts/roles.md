@@ -2,6 +2,8 @@
 title: Roles and parts
 description: A role is one part an agent plays, built from sections, each with a part and a stability.
 type: concepts
+sidebar:
+  order: 1
 ---
 
 A **role** is one part an agent plays: a harness's developer session, a reviewer, a product's idea summarizer. It has
@@ -36,6 +38,10 @@ Each section has a **stability**: how often its text changes.
 The stability places a section. For the Messages API, fixed and per-project sections go to `system` and per-run
 sections to the user turn, each keeping its order. A role takes one input; a per-project function and a per-run
 function both receive it, and the stability only says how often that part of it changes.
+
+Stability is about the text a run gets, not about how it is written. Words that never change but show only for some
+inputs, such as the instructions for one kind of turn, are per-run text: write them as a per-run function that returns
+them or `null`. A fixed section is in every rendering of its version.
 
 ## Order, groups, joins
 

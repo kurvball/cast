@@ -1,0 +1,19 @@
+---
+title: Keep a role's renderings as golden files
+description: A test that fails when what a role tells its agent changes, until you write the new rendering on purpose.
+type: recipes
+sidebar:
+  order: 1
+---
+
+import { Code } from '@astrojs/starlight/components';
+import test from '../../../../samples/recipes/golden.test.ts?raw';
+
+You want a test to fail when any word an agent is told changes, so the change is reviewed on purpose.
+
+The following test renders each example of the `notes` role from the [tutorial](/tutorial/1-write-a-role/), and
+compares the first message with a file it keeps. With `CAST_WRITE_GOLDEN=1`, it writes the files again.
+
+<Code code={test} lang="ts" title="test/notes.test.ts" />
+
+The kept files are text a person reads in review: a changed word shows in the diff of the pull request that changed it.

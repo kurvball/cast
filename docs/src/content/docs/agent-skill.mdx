@@ -1,0 +1,35 @@
+---
+title: Agent skill
+description: The skill Cast ships for coding agents, how to install it, what it teaches, and the llms.txt the docs site serves.
+type: guides
+---
+
+Cast ships an agent skill in its package. Give it to an agent working in a project that uses Cast, and the agent knows
+how to read a role, render it, change it with its version, check it, and test it without calling a model.
+
+## Install the skill
+
+The skill is one file, `skill/cast/SKILL.md`. In a project that has Cast installed, copy it to where your agent reads
+skills. For Claude Code, that is `.claude/skills/cast/SKILL.md`:
+
+```sh title="Terminal"
+mkdir -p .claude/skills/cast && cp node_modules/@kurvball/cast/skill/cast/SKILL.md .claude/skills/cast/SKILL.md
+```
+
+Its description tells the agent when to use it: in a project with a `cast.config.ts`, or when asked to write, change,
+render, check or test what an agent is told.
+
+## What it teaches
+
+1. Look first: `rolecast list` and `rolecast check`, with `--json`.
+2. Read a role: its sections, parts, stabilities, tools, contract and examples.
+3. Render it for its engine, and read what the agent gets.
+4. Change it, and prove what changed: render before and after, raise the version, lock it.
+5. Test without a model: `rolecast play` and `rolecast validate`.
+6. What each `check` rule finds.
+
+## llms.txt
+
+The docs site serves `llms.txt` at its root, generated from these pages at every build: a summary of Cast and a link
+to every page, grouped as in the sidebar. `llms-full.txt` holds every page in full, and `llms-small.txt` a shorter
+version.

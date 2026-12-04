@@ -2,6 +2,8 @@
 title: Adopt Cast
 description: How a product moves its existing prompt builders onto Cast without changing a byte of what its agents are told.
 type: guides
+sidebar:
+  order: 9
 ---
 
 A product that already briefs agents can move to Cast one role at a time, and prove each move changed

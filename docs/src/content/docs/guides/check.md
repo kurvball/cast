@@ -2,6 +2,8 @@
 title: Cast at a gate
 description: Run rolecast check in CI, so a role's text and its tools can't drift apart, and a changed role gets a new version.
 type: guides
+sidebar:
+  order: 5
 ---
 
 `rolecast check` checks every role without calling a model, over the text each of its examples renders. It exits 1 on

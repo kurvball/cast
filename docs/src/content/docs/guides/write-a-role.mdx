@@ -1,0 +1,45 @@
+---
+title: Write a role
+description: Write what an agent is told as a role, part by part, and give it the examples its hash needs.
+sidebar:
+  order: 1
+type: guides
+---
+
+import { Code } from '@astrojs/starlight/components';
+import reviewer from '../../../../samples/guides/roles/reviewer.ts?raw';
+
+A role is a TypeScript module that exports `role(...)`. Write it in the order the agent should read it.
+
+## Start from who the agent is, and what it must hand back
+
+The following role reviews one change, and ends by calling a tool that files its verdict.
+
+<Code code={reviewer} lang="ts" title="roles/reviewer.ts" />
+
+## Choose each section's part and stability
+
+- **identity**, **protocol** and **rules** are usually fixed text.
+- **knowledge** is usually per project: `knowledge.project((input) => input.areaBrief)`.
+- **task** is usually per run: `task.run((input) => …)`.
+
+Any part can be fixed, per project or per run when it has to be. Fixed sections first, then per-project, then per-run,
+keeps a cached prefix or a system prompt possible; `rolecast check` warns when a role doesn't.
+
+## Leave a line out, or join lines your own way
+
+- A function that returns `null` leaves its section out, with the separator before it. Text that shows only for some
+  inputs is per run, even when its words never change: `protocol.run((input) => (input.kind === 'review' ? REVIEW_STEPS : null))`.
+- `group('\n', [...])` joins its sections with one newline, inside a role whose `join` is `'\n\n'`.
+- `end: '\n'` ends the text with a newline, when the engine or the product expects one.
+
+## Give it examples
+
+Every role with a function section needs examples: named inputs, in JSON. They are how `rolecast render --example`
+shows a person the text, how golden tests keep it, and how the role's hash sees what a function writes. Give one
+example for each way a function branches.
+
+## Raise the version when what the agent is told changes
+
+After a change, `rolecast check` fails with `unraised` until the version goes up. Then `rolecast check --lock` records
+the new hash.

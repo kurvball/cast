@@ -2,6 +2,8 @@
 title: Hashes and versions
 description: What each hash Cast computes covers, what it can't see, and how the lock ties a role's hash to its version.
 type: concepts
+sidebar:
+  order: 3
 ---
 
 Every hash is SHA-256, in lowercase hex: over a text's UTF-8 bytes, over exact JSON bytes, or over canonical JSON (keys

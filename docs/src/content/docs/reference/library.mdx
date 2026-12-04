@@ -154,3 +154,35 @@ Cast's version (since 0.1.0).
 ```ts title="cast.config.ts"
 export default defineConfig({ roles: ['roles/*.ts'] });
 ```
+
+## PARTS, STABILITIES, isRole
+
+<Since v="0.2.0" />
+
+The five parts and the three stabilities a section takes, as lists, and a test that a value is a role. A loader that
+finds roles among a module's exports uses `isRole`.
+
+```ts title="src/roles.ts"
+const roles = Object.values(await import('./roles/notes.ts')).filter(isRole);
+```
+
+## lockText
+
+<Since v="0.3.0" />
+
+`lockText(roles)`: the text `writeLock` writes for those roles, for a product that keeps its lock somewhere else.
+
+```ts title="src/lock.ts"
+await store.put('cast.lock.json', lockText([notes, reviewer]));
+```
+
+## mentions, refusedKeywords
+
+<Since v="0.3.0" />
+
+Two of `check`'s readers. `mentions(text, name)` says whether a text names a tool the way `check` reads it.
+`refusedKeywords(schema)` lists what a JSON Schema holds that the Messages API refuses, each with its path.
+
+```ts title="src/schema.ts"
+const refused = refusedKeywords(contract.schema);
+```
