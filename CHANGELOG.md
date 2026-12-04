@@ -3,6 +3,14 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 1.0.0
+
+_Released 2026-12-04._
+
+### Major Changes
+
+- Cast 1.0, the first stable release: every rendering, hash, export, command, exit code, JSON shape and config key is now held to the versioning table, and a breaking change is a major release with its upgrade page. It renders every role as 0.4 does. It ships the agent skill (`skill/cast/SKILL.md`), and the docs gain the guides to writing a role, Ashlar, Rehearse and loading roles Node can't strip, three recipes, the checks concept and the upgrade page.
+
 ## 0.4.0
 
 _Released 2026-12-04._
