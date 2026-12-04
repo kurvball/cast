@@ -7,8 +7,12 @@
   "required": ["v", "input"],
   "additionalProperties": false,
   "properties": {
-    "v": { "$ref": "common.schema.json#/$defs/v" },
-    "input": { "description": "What the role's functions receive." },
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "input": {
+      "description": "What the role's functions receive."
+    },
     "options": {
       "type": "object",
       "additionalProperties": false,
@@ -17,9 +21,27 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "model": { "type": "string" },
-            "effort": { "type": "string" },
-            "maxTokens": { "type": "integer", "minimum": 1 }
+            "model": {
+              "type": "string"
+            },
+            "effort": {
+              "type": "string"
+            },
+            "maxTokens": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "thinking": {
+              "description": "\"adaptive\", or the object the API takes.",
+              "anyOf": [
+                {
+                  "const": "adaptive"
+                },
+                {
+                  "type": "object"
+                }
+              ]
+            }
           }
         }
       }

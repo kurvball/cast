@@ -1,5 +1,15 @@
 {
   "v": 1,
-  "input": { "idea": "Show who last changed an idea", "from": "board" },
-  "options": { "messages": { "model": "claude-sonnet-5-5", "effort": "medium", "maxTokens": 2000 } }
+  "input": {
+    "idea": "Show who last changed an idea",
+    "from": "board"
+  },
+  "options": {
+    "messages": {
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "maxTokens": 2000,
+      "thinking": "adaptive"
+    }
+  }
 }

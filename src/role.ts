@@ -263,8 +263,39 @@ function checkTold(id: string, told: readonly unknown[], where: string): void {
   });
 }
 
+const SPEC_KEYS = [
+  'id',
+  'version',
+  'told',
+  'join',
+  'end',
+  'tools',
+  'toolServer',
+  'contract',
+  'defaults',
+  'native',
+  'examples',
+];
+const TOOL_KEYS = ['name', 'description', 'inputSchema', 'strict'];
+
 function checkSpec<I>(spec: RoleSpec<I>): void {
   const id = typeof spec.id === 'string' ? spec.id : String(spec.id);
+  for (const key of Object.keys(spec)) {
+    if (!SPEC_KEYS.includes(key)) refuse(id, `a role has no \`${key}\`: ${SPEC_KEYS.join(', ')}.`);
+  }
+  for (const [what, value] of [
+    ['tools', spec.tools],
+    ['contract', spec.contract],
+    ['defaults', spec.defaults],
+    ['native options', spec.native],
+  ] as const) {
+    if (value === undefined) continue;
+    try {
+      canonical(value);
+    } catch (error) {
+      refuse(id, `its ${what} hold something that isn't JSON: ${(error as Error).message}`);
+    }
+  }
   if (!ID.test(id)) refuse(id, 'its id must be lowercase words joined by hyphens, such as "idea-summary".');
   if (!Number.isInteger(spec.version) || spec.version < 1)
     refuse(id, 'its version must be a whole number, 1 or more.');
@@ -293,6 +324,12 @@ function checkSpec<I>(spec: RoleSpec<I>): void {
         `the tool name "${declared.name}" isn't one an engine takes (letters, digits, _ and -, at most 64).`,
       );
     if (seenTools.has(declared.name)) refuse(id, `the tool "${declared.name}" is declared twice.`);
+    for (const key of Object.keys(declared)) {
+      if (!TOOL_KEYS.includes(key))
+        refuse(id, `the tool "${declared.name}" has no \`${key}\`: ${TOOL_KEYS.join(', ')}.`);
+    }
+    if (declared.strict !== undefined && typeof declared.strict !== 'boolean')
+      refuse(id, `the tool "${declared.name}" has strict true or false.`);
     if (typeof declared.description !== 'string' || !isObject(declared.inputSchema)) {
       refuse(id, `the tool "${declared.name}" needs a description and an input schema.`);
     }

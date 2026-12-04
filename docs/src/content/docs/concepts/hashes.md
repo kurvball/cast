@@ -38,5 +38,6 @@ every word.
 | `new`      | Not in the lock yet                               |
 | `raised`   | A new version, ready to lock                      |
 | `unraised` | The hash changed and the version didn't: raise it |
+| `lowered`  | An older version than the lock's                  |
 
 From 0.3.0, `rolecast check` fails on `unraised`, and `rolecast check --lock` writes the lock.

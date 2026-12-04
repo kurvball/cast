@@ -113,7 +113,8 @@ export async function loadProject(cwd: string): Promise<Project> {
       if (!isRole(value)) continue;
       const other = seen.get(value.id);
       if (other !== undefined && other.role !== value) {
-        throw new CastError('config', `Two roles have the id "${value.id}": in ${other.file} and ${file}.`);
+        const where = other.file === file ? `twice in ${file}` : `in ${other.file} and ${file}`;
+        throw new CastError('config', `Two roles have the id "${value.id}": ${where}.`);
       }
       if (other === undefined) {
         const entry = { role: value, file };

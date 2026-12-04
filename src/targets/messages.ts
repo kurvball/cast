@@ -101,16 +101,17 @@ export function renderMessages<I>(role: Role<I>, input: I, options: MessagesOpti
   }
   const user = writing.items.filter((item) => item.stabilities.has('run'));
   const stable = writing.items.filter((item) => !item.stabilities.has('run'));
-  const userText = `${joined(
+  const runText = joined(
     user.map((item) => item.text),
     role.join,
-  )}${role.end}`;
-  if (userText === '') {
+  );
+  if (runText === '') {
     throw new CastError(
       'render',
       `Role ${role.id}: a messages rendering needs text for the user turn, and this input writes none.`,
     );
   }
+  const userText = `${runText}${role.end}`;
   const systemText = joined(
     stable.map((item) => item.text),
     role.join,

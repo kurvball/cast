@@ -63,6 +63,18 @@ describe('a role', () => {
     ).toThrow(/isn't JSON/);
   });
 
+  it('refuses a key a role does not have, a tool key it does not know, and native options that are not JSON', () => {
+    expect(() => role({ ...base(), cache: true } as never)).toThrow(/a role has no `cache`/);
+    const declared = tool({ name: 'save_note', description: 'Saves it.', inputSchema: { type: 'object' } });
+    expect(() => role({ ...base(), tools: [{ ...declared, strict: 'yes' as never }] })).toThrow(
+      /strict true or false/,
+    );
+    expect(() => role({ ...base(), tools: [{ ...declared, extra: 1 } as never] })).toThrow(/has no `extra`/);
+    expect(() => role({ ...base(), native: { messages: { when: new Date(0) as never } } })).toThrow(
+      /native options hold something that isn't JSON/,
+    );
+  });
+
   it('names each use of a section by its place, even when one section is used twice', () => {
     const shared = rules('Be brief.');
     const twice = role({ ...base(), told: [shared, task.run((input: Input) => input.topic), shared] });

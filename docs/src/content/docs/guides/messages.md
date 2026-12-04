@@ -13,7 +13,7 @@ description: What the messages rendering holds, key by key, and how to fit it to
 - **`body`**: the request, then `model`, the role's native options in their own order, and `max_tokens`. This is what
   an SDK's `messages.create` or `messages.stream` takes.
 
-Inside, each object keeps one order: a message is `{content, role}`, a text block `{cache_control?, text, type}`, a
+Inside, each object keeps one order: a message is `{content, role}`, a text block `{text, type}`, a
 tool `{description, input_schema, name, strict?}`, the output config `{format, effort}`, the format
 `{schema, type}`. A schema the role gives is sent exactly as given. Rendering the same role and input twice gives the
 same bytes.
@@ -24,7 +24,7 @@ same bytes.
 | --------------- | ----------------------------------------------------------------------------------------------- |
 | `messages`      | The per-run sections, joined by the role's `join`, then its `end`, as one user turn             |
 | `system`        | The fixed and per-project sections, joined by `join`; left out when there are none              |
-| `thinking`      | `defaults.thinking`: `'adaptive'` becomes `{type: "adaptive"}`                                  |
+| `thinking`      | The render options, or `defaults.thinking`: `'adaptive'` becomes `{type: "adaptive"}`           |
 | `output_config` | The contract's schema as `format` (unless `mode: 'prompt'`), then the effort                    |
 | `tools`         | The role's tools                                                                                |
 | `model`         | The render options, or `defaults.model`; a rendering with none is refused                       |
@@ -52,7 +52,7 @@ Cast doesn't render `tool_choice` or cache breakpoints in this version.
 
 ## The rendering's hash
 
-The rendering's `hash` is the SHA-256 of the body's exact JSON bytes, `JSON.stringify(body)`, as an SDK sends it. A
+The rendering's `hash` is the SHA-256 of the body's exact JSON bytes, `JSON.stringify(body)`, the bytes it gives. A
 change in key order, even inside a schema, changes it.
 
 ## Render options

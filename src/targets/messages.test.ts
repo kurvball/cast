@@ -170,6 +170,8 @@ describe('the messages rendering', () => {
     expect(() => render(answerer({ told: [task.run(() => '')] }), { question: 'Q' }, 'messages')).toThrow(
       /needs text for the user turn/,
     );
+    const ended = answerer({ end: '\n', told: [identity('F.'), task.run(() => null)] });
+    expect(() => render(ended, { question: 'Q' }, 'messages')).toThrow(/needs text for the user turn/);
   });
 
   it('refuses render options of the wrong type', () => {
