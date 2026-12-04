@@ -3,6 +3,19 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 0.4.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- Breaking: the docs move to https://cast.kurvball.ca, and each JSON Schema's `$id` moves with them to https://cast.kurvball.ca/schema/v1/<name>.schema.json, where the docs site serves it. A tool that resolves a schema by its old `$id` resolves it by the new one.
+- Breaking: `rolecast check` fails a role told about any tool it isn't granted, from whatever its agent reads: any section, a block about waiting messages or a learning in its input, the role's `end` and each tool's description. A qualified name counts on any server, and a one-word name in backticks or as "the … tool". A tool the role's Claude Code `allowedTools` allows counts as granted, and one its `disallowedTools` takes away doesn't. While `check.tools` is unset, a snake_case name the text calls that no role declares is a new warning, `unknown-tool`. A finding in the role's end says `end: true`, and one in a tool's description names that tool in `description`; the check schema's `rule` takes any lowercase rule name. `check.ignoreToolNames` is now a list of `{ name, role?, reason }`: every entry needs a reason, a role it names must exist, and each is printed on every run and in `--json` as `ignored`, with the roles where it skipped a mention, and none hides a qualified `mcp__` name. An ignored name no longer hides the `unnamed-tool` warning. Upgrade: turn each name into `{ name, role, reason }`.
+
+### Patch Changes
+
+- A new guide, "Prove a move byte for byte": capture what a product sends today, write the role from its builder, take every branch both ways, and keep a defect check finds out of the product's config.
+
 ## 0.3.0
 
 _Released 2026-12-04._

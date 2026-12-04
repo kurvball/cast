@@ -23,7 +23,7 @@
     },
     "ignored": {
       "description": "Every name the config's check.ignoreToolNames tells check to skip, each with its reason and the roles where it skipped a mention, so a gate always sees what it ignores.",
-      "x-added-in": "unreleased",
+      "x-added-in": "0.4.0",
       "type": "array",
       "items": {
         "type": "object",
@@ -106,12 +106,12 @@
                 "end": {
                   "description": "True when the finding is in the role's end, the text after the last section.",
                   "const": true,
-                  "x-added-in": "unreleased"
+                  "x-added-in": "0.4.0"
                 },
                 "description": {
                   "description": "The tool whose description the finding is in.",
                   "type": "string",
-                  "x-added-in": "unreleased"
+                  "x-added-in": "0.4.0"
                 },
                 "example": {
                   "description": "The example whose rendering showed it.",
