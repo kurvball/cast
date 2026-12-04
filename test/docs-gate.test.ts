@@ -32,7 +32,7 @@ const git = (cwd: string, ...args: string[]) =>
   );
 
 describe('the gate sample in the check guide, run as written', () => {
-  it('answers with the one role whose words changed, as the guide shows', async () => {
+  it('answers with the one role whose words changed, announced, as the guide shows', async () => {
     const project = join(scratch, 'notes-app');
     cpSync(join(SAMPLE, 'roles'), join(project, 'roles'), { recursive: true });
     mkdirSync(join(project, 'node_modules', '@kurvball', 'cast'), { recursive: true });
@@ -46,6 +46,8 @@ describe('the gate sample in the check guide, run as written', () => {
     );
     writeFileSync(join(project, '.gitignore'), 'node_modules\n');
     writeFileSync(join(project, 'cast.config.mjs'), "export default { roles: ['roles/*.ts'] };\n");
+    mkdirSync(join(project, '.changeset'));
+    writeFileSync(join(project, '.changeset', 'config.json'), '{}\n');
     git(project, 'init', '-q');
     git(project, 'add', '-A');
     git(project, 'commit', '-qm', 'base');
@@ -56,7 +58,10 @@ describe('the gate sample in the check guide, run as written', () => {
         .replace('Added, Changed and Fixed.', 'Added, Changed, Fixed and Removed.')
         .replace('version: 1,', 'version: 2,'),
     );
-    const said = await command(['check', '--gate', '--since', 'HEAD'], { cwd: project });
+    cpSync(join(SAMPLE, 'changeset.md'), join(project, '.changeset', 'notes-removed.md'));
+    const said = await command(['check', '--gate', '--since', 'HEAD', '--announce-from', 'changesets'], {
+      cwd: project,
+    });
     expect(said.code).toBe(0);
     if (process.env.CAST_WRITE_GOLDEN === '1') writeFileSync(KEPT, said.out);
     expect(existsSync(KEPT), 'run with CAST_WRITE_GOLDEN=1, then review it').toBe(true);

@@ -8,6 +8,7 @@ sidebar:
 
 import { Code } from '@astrojs/starlight/components';
 import gateAnswer from '../../../../samples/guides/gate/out.json?raw';
+import gateChangeset from '../../../../samples/guides/gate/changeset.md?raw';
 
 `rolecast check` checks every role without calling a model, over the text each of its examples renders. It exits 1 on
 an error, and lists the warnings.
@@ -76,31 +77,58 @@ ignored ship_it in talker, because a verdict the talker gives, not a tool it cal
 
 ## Answer a pull request's gate
 
-`rolecast check --gate` prints one gate answer instead: the JSON a pull request report reads from every Kurvball tool. With `--since`, it also shows what each agent is told that changed since that commit.
+`rolecast check --gate` prints one gate answer instead: the JSON a pull request report reads from every Kurvball tool. With `--since`, it also shows what each agent is told that changed since that commit, and with `--announce-from changesets`, it fails a change no changeset announces.
 
 1. Fetch the base, so git has it: `actions/checkout` with `fetch-depth: 0`.
-2. Run `rolecast check --gate --since origin/<base>`. It compares with the commit where your branch left the base.
+2. Run `rolecast check --gate --since origin/<base> --announce-from changesets`. It compares with the commit where
+   your branch left the base. Leave out `--announce-from` when your repository keeps no changesets.
 3. Hand its output to the report. It exits 0 when `ok` is true, and 1 when it is false.
 
-The following run is on a branch that adds "Removed" to the notes role's headings, and raises its version:
+The following run is on a branch that adds "Removed" to the notes role's headings, raises its version, and adds the
+changeset in the next section:
 
 <Code
-  code={`$ pnpm exec rolecast check --gate --since HEAD\n${gateAnswer}`}
+  code={`$ pnpm exec rolecast check --gate --since HEAD --announce-from changesets\n${gateAnswer}`}
   lang="console"
   title="Terminal"
 />
 
-- `ok` is false when `check` finds an error. A change to what an agent is told doesn't fail the gate on its own.
+- `ok` is false when `check` finds an error, or, with `--announce-from changesets`, when what an agent is told
+  changed and no changeset announces it.
 - `summary` is the line a report shows in its list of gates.
-- `details` is Markdown: the findings, the roles whose words changed with their versions, and a diff of what each
-  example's agent is told.
+- `details` is Markdown: the findings, the roles whose words changed with their versions and, with
+  `--announce-from`, the changeset that announces each, and a diff of what each example's agent is told.
 - Each finding is an annotation on its role file, on the line that names the tool when there is one. Each role that
-  changed is a `notice`. An annotation's `id` stays the same from run to run.
+  changed is a `notice`, or an `unannounced` error when no changeset announces it. An annotation's `id` stays the
+  same from run to run.
 
 To compare, `--since` finds where your branch left that commit, checks it out inside the project in `.rolecast/`, so
 its role modules resolve their imports through your `node_modules` as yours do, renders its roles, and removes the
 checkout, even when a run fails or is stopped. A package a base role imports therefore comes from your installed
 version, not the base's. `--gate` writes nothing else, so it takes no `--lock` or `--json`.
+
+### Announce each change in a changeset
+
+When your repository keeps [changesets](https://github.com/changesets/changesets) in `.changeset/`,
+`--announce-from changesets` asks each change to what an agent is told for one that says so: a changeset the branch
+adds, with the role's id in an `announce` block below its summary. The following changeset announces the notes role:
+
+<Code code={gateChangeset} lang="md" title=".changeset/notes-removed.md" />
+
+- Each line is `cast: <role id>`, for a role added, changed or removed. Lines for other tools, such as `rehearse:`,
+  are theirs, and Cast skips them, as it skips blank lines and lines that start with `#`.
+- The summary says why. A line that ends with a space, an em dash and its own words, such as
+  `cast: notes — removals get a heading`, gives that role its own why.
+- Cast reads only the changesets your branch adds, committed or not. A changeset already on the base was written for
+  an earlier change.
+- A role no changeset announces is an `unannounced` error on its role file. A line Cast can't read is an
+  `announce-unreadable` error on that line of the changeset, and a line naming a role that exists neither on your
+  branch nor on the base is an `announce-unknown` warning.
+- `--announce-from changesets` refuses to run when the repository has no `.changeset` folder at its top.
+
+The format is [Rehearse's](https://github.com/kurvball/rehearse), which reads its own `rehearse:` lines from the same
+block. Changesets copies the block into your `CHANGELOG.md` as written, so drop it in your release step when your
+readers shouldn't see it: Cast's own release does.
 
 ## The lock
 

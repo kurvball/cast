@@ -79,8 +79,9 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   {
     name: 'check',
-    synopsis: 'rolecast check [--lock] [--json] | rolecast check --gate [--since <ref>]',
-    says: 'Checks every role without calling a model. With --gate it prints the gate answer a pull request report reads, and with --since it shows what each agent is told that changed since that commit.',
+    synopsis:
+      'rolecast check [--lock] [--json] | rolecast check --gate [--since <ref> [--announce-from changesets]]',
+    says: 'Checks every role without calling a model. With --gate it prints the gate answer a pull request report reads, with --since it shows what each agent is told that changed since that commit, and with --announce-from changesets it fails a change no changeset announces.',
     exits: '0, 1 on an error in any role, or 2 when the command, the config or a role is wrong.',
     since: '0.3.0',
     options: [
@@ -96,6 +97,12 @@ export const COMMANDS: readonly CommandSpec[] = [
         value: '<ref>',
         says: 'With --gate: checks out where the branch left that commit, inside the project, renders its roles, and shows each role whose words changed, with a diff of what its agent is told.',
         since: '1.3.0',
+      },
+      {
+        flag: '--announce-from',
+        value: 'changesets',
+        says: 'With --gate and --since: fails each role added, changed or removed that no changeset the change adds announces with a cast: <role> line in an announce block. changesets is its one value.',
+        since: 'unreleased',
       },
     ],
     example: 'rolecast check --lock',
