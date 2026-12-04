@@ -13,7 +13,10 @@
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@kurvball/cast": ["./src/index.ts"]
+    }
   },
   "include": ["src", "scripts", "test", "examples", "docs/scripts", "vitest.config.ts", "ashlar.config.ts"]
 }
