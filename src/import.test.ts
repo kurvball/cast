@@ -82,6 +82,18 @@ describe('the paragraphs of the captures', () => {
   it('anchors no blank paragraph, splits CRLF captures at their own blank lines, and lines up long captures fast', () => {
     const blank = planOf(captured({ a: 'X\n\n\n\nY', b: 'Z\n\n\n\nW' }));
     expect(blank.told.filter((item) => item.kind === 'fixed')).toEqual([]);
+    expect(planOf(captured({ a: 'A\n\n\n\nB\n\nx\n', b: 'A\n\n\n\nB\n\ny\n' })).told).toEqual([
+      { kind: 'fixed', text: 'A' },
+      { kind: 'fixed', text: '' },
+      { kind: 'fixed', text: 'B' },
+      { kind: 'run', field: 'text1' },
+    ]);
+    expect(planOf(captured({ only: 'A\n\n\n\nB\n' })).fields).toEqual([]);
+    const mixed = planOf(captured({ a: 'Head.\r\n\r\nA\r\n', b: 'Head.\r\n\r\nB\r\n', c: 'Head.' }));
+    expect(mixed).toMatchObject({
+      join: '\r\n\r\n',
+      told: [{ kind: 'fixed', text: 'Head.' }, { kind: 'run' }],
+    });
     const crlf = captured({ a: 'Same.\r\n\r\nA\r\n', b: 'Same.\r\n\r\nB\r\n' });
     const split = planOf(crlf);
     expect(split).toMatchObject({ join: '\r\n\r\n', end: '\r\n' });
@@ -240,6 +252,11 @@ describe('rolecast import', () => {
       "couldn't load the role from it, so it removed the file",
     );
     expect(existsSync(join(root, 'roles', 'other.ts'))).toBe(false);
+    await refused(
+      ['other', 'captures/one-fix.txt', '--from', 'nowhere-cast', '--out', 'new/deep/other.ts'],
+      'so it removed the file',
+    );
+    expect(existsSync(join(root, 'new'))).toBe(false);
     writeFileSync(join(root, 'captures', '.txt'), 'Unnamed.\n');
     const kept = await command(['import', 'default', 'captures/.txt', 'captures/one-fix.txt', '--json'], {
       cwd: root,

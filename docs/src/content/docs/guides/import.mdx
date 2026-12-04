@@ -43,7 +43,8 @@ per-run sections, with each capture's text as its example's input:
 
 - **Paragraphs.** Import splits each capture at its blank lines (a capture with Windows line ends at its own), keeps
   in order the paragraphs every capture holds, and makes each a fixed section: `identity` for the first, `protocol`
-  for the rest. A blank paragraph is never one of them. Change the parts to what each section is.
+  for the rest. What lies between them is fixed too when every capture holds the same text there, as a blank
+  paragraph usually is. Change the parts to what each section is.
 - **What differs.** What lies between those paragraphs becomes a `task.run` section, `text1`, `text2` and so on. A
   capture that has nothing there gives `null`, and the section drops out of its rendering. The trailing newlines all
   captures share become the role's `end`.

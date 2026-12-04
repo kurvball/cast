@@ -153,9 +153,9 @@ function trailing(text: string, line: string): number {
 }
 
 export function planOf(captures: readonly Capture[]): Plan {
-  const crlf = captures.every(
-    (capture) => capture.text.includes('\r\n') && !/(?:^|[^\r])\n/.test(capture.text),
-  );
+  const crlf =
+    captures.some((capture) => capture.text.includes('\r\n')) &&
+    captures.every((capture) => !/(?:^|[^\r])\n/.test(capture.text));
   const line = crlf ? '\r\n' : '\n';
   const join = `${line}${line}`;
   const endLines = Math.min(...captures.map((capture) => trailing(capture.text, line)));
@@ -171,12 +171,15 @@ export function planOf(captures: readonly Capture[]): Plan {
   const fields: string[] = [];
   const inputs: Record<string, string | null>[] = captures.map(() => ({}));
   for (let at = 0; at <= anchors.length; at += 1) {
-    if (slices.some((each) => each[at]!.length > 0)) {
+    const texts = slices.map((each) => (each[at]!.length === 0 ? null : each[at]!.join(join)));
+    const first = texts[0] ?? null;
+    if (first !== null && texts.every((text) => text === first)) told.push({ kind: 'fixed', text: first });
+    else if (texts.some((text) => text !== null)) {
       const field = `text${fields.length + 1}`;
       fields.push(field);
       told.push({ kind: 'run', field });
-      slices.forEach((each, i) => {
-        inputs[i]![field] = each[at]!.length === 0 ? null : each[at]!.join(join);
+      texts.forEach((text, i) => {
+        inputs[i]![field] = text;
       });
     }
     if (at < anchors.length) told.push({ kind: 'fixed', text: anchors[at]! });
@@ -311,8 +314,9 @@ export async function importRole(
   const captures = capturesFrom(cwd, files);
   const plan = planOf(captures);
   const shown = path.relative(cwd, file) || file;
+  let made: string | undefined;
   try {
-    mkdirSync(path.dirname(file), { recursive: true });
+    made = mkdirSync(path.dirname(file), { recursive: true });
   } catch (error) {
     throw new CastError('import', `Cast couldn't make the folder for ${shown}: ${(error as Error).message}`);
   }
@@ -330,7 +334,7 @@ export async function importRole(
     );
     if (written === undefined) throw new CastError('import', `it holds no role "${id}".`);
   } catch (error) {
-    rmSync(file, { force: true });
+    rmSync(made ?? file, { recursive: true, force: true });
     throw new CastError(
       'import',
       `Cast wrote ${shown} and couldn't load the role from it, so it removed the file: ${(error as Error).message}`,
