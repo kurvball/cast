@@ -3,6 +3,14 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 1.6.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- `rolecast import <id> <capture-file>...` writes a first role from the exact text agents were told, one file per run: the paragraphs every capture shares become fixed sections, the rest per-run sections, and each capture an example the role tells byte for byte, which it checks before it exits.
+
 ## 1.5.0
 
 _Released 2026-12-04._

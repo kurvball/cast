@@ -140,21 +140,21 @@ export const COMMANDS: readonly CommandSpec[] = [
     says: 'Writes a new role from the exact text agents were told, one capture file each: the paragraphs every capture shares become fixed sections, the rest per-run sections, and each capture an example the role tells byte for byte.',
     exits:
       "0, 1 when the role written doesn't tell a capture byte for byte, or 2 when the id, a capture or the file is wrong.",
-    since: 'unreleased',
+    since: '1.6.0',
     options: [
       {
         flag: '--out',
         value: '<file>',
         says: 'Where to write the role; by default roles/<id>.ts beside the config. Cast never writes over a file.',
-        since: 'unreleased',
+        since: '1.6.0',
       },
       {
         flag: '--from',
         value: '<module>',
         says: 'The module the role imports Cast from; by default @kurvball/cast.',
-        since: 'unreleased',
+        since: '1.6.0',
       },
-      { ...JSON_OPTION, since: 'unreleased' },
+      { ...JSON_OPTION, since: '1.6.0' },
     ],
     example: 'rolecast import release-notes captures/one-fix.txt captures/three-features.txt',
   },
