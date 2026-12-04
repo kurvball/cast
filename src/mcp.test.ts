@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -229,6 +229,38 @@ describe('rolecast mcp: the protocol', () => {
     input.end();
     await served;
     expect(lines.map((line) => line.id)).toEqual([2]);
+  });
+
+  it('stops its running calls when it is stopped', async () => {
+    const stuck = project('stuck-stopped', {
+      'greeter.ts': greeter('await new Promise(() => { setInterval(() => {}, 1000); });'),
+    });
+    const server = spawn(process.execPath, [CLI, 'mcp'], { cwd: stuck, stdio: ['pipe', 'pipe', 'ignore'] });
+    server.stdin.write(
+      `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list', arguments: {} } })}\n`,
+    );
+    const children = async () => {
+      for (let tries = 0; tries < 50; tries += 1) {
+        const found = spawnSync('pgrep', ['-P', String(server.pid)], { encoding: 'utf8' }).stdout.trim();
+        if (found !== '') return found.split('\n').map(Number);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return [];
+    };
+    const started = await children();
+    expect(started.length).toBeGreaterThan(0);
+    server.kill('SIGTERM');
+    await new Promise((resolve) => server.once('exit', resolve));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const alive = started.filter((pid) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    expect(alive).toEqual([]);
   });
 
   it('writes nothing but the protocol on stdout, as a process, even when a role prints as it loads', () => {

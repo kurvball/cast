@@ -18,7 +18,7 @@
       "required": ["code", "says"],
       "properties": {
         "code": {
-          "description": "A stable word for the kind of refusal: usage, no_config, config, no_role, role, write, render, input, lock, json, schema, script.",
+          "description": "A stable word for the kind of refusal: usage, no_config, config, no_role, role, write, render, input, lock, json, schema, script; and, from rolecast mcp, timeout, cancelled and internal.",
           "type": "string",
           "pattern": "^[a-z][a-z_]*$"
         },

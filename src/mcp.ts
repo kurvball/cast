@@ -230,7 +230,27 @@ const CLI = fileURLToPath(
   new URL(import.meta.url.endsWith('.ts') ? './cli.ts' : './cli.js', import.meta.url),
 );
 const TIMEOUT_MS = 120_000;
+const DRAIN_MS = 30_000;
+const AT_ONCE = 4;
 const running = new Set<ChildProcess>();
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+let busy = 0;
+let writing = false;
+const waiting: (() => void)[] = [];
+
+async function turn(writes: boolean): Promise<() => void> {
+  for (;;) {
+    if (busy < AT_ONCE && !writing && (!writes || busy === 0)) break;
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  }
+  busy += 1;
+  if (writes) writing = true;
+  return () => {
+    busy -= 1;
+    if (writes) writing = false;
+    for (const wake of waiting.splice(0)) wake();
+  };
+}
 
 interface Ran {
   readonly ended: 'done' | 'timeout' | 'cancelled' | 'failed';
@@ -299,7 +319,9 @@ export async function callTool(
   if (tool === undefined) return null;
   const problem = problemWith(tool, given);
   if (problem !== null) return usage(problem);
-  const ran = await run(runner, tool.argv((given ?? {}) as Record<string, unknown>), signal);
+  const args = (given ?? {}) as Record<string, unknown>;
+  const done = await turn(!tool.readOnly && args.lock === true);
+  const ran = await run(runner, tool.argv(args), signal).finally(done);
   if (ran.ended === 'timeout')
     return refusal(
       'timeout',
@@ -391,7 +413,13 @@ export async function serve(
   const stopAll = () => {
     for (const child of running) child.kill('SIGKILL');
   };
+  const stopped = (signal: NodeJS.Signals) => {
+    stopAll();
+    for (const each of SIGNALS) process.removeListener(each, stopped);
+    process.kill(process.pid, signal);
+  };
   process.once('exit', stopAll);
+  for (const signal of SIGNALS) process.once(signal, stopped);
   const send = (message: unknown) => write(`${JSON.stringify(message)}\n`);
   const working = new Map<unknown, AbortController>();
   const pending = new Set<Promise<void>>();
@@ -429,6 +457,19 @@ export async function serve(
       });
     pending.add(task);
   }
+  let drained: NodeJS.Timeout | undefined;
+  await Promise.race([
+    Promise.all(pending),
+    new Promise<void>((resolve) => {
+      drained = setTimeout(() => {
+        for (const controller of working.values()) controller.abort();
+        resolve();
+      }, DRAIN_MS);
+      drained.unref();
+    }),
+  ]);
+  clearTimeout(drained);
   await Promise.all(pending);
   process.removeListener('exit', stopAll);
+  for (const signal of SIGNALS) process.removeListener(signal, stopped);
 }
