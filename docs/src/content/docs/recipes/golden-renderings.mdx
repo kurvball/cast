@@ -7,12 +7,13 @@ sidebar:
 ---
 
 import { Code } from '@astrojs/starlight/components';
-import test from '../../../../samples/recipes/golden.test.ts?raw';
+import test from '../../../../samples/recipes/test/notes.test.ts?raw';
 
 You want a test to fail when any word an agent is told changes, so the change is reviewed on purpose.
 
 The following test renders each example of the `notes` role from the [tutorial](/tutorial/1-write-a-role/), and
-compares the first message with a file it keeps. With `CAST_WRITE_GOLDEN=1`, it writes the files again.
+compares the first message with a file it keeps in `test/golden/`. It fails when a file is missing, so a new example
+is reviewed too. With `CAST_WRITE_GOLDEN=1`, it writes the files again.
 
 <Code code={test} lang="ts" title="test/notes.test.ts" />
 

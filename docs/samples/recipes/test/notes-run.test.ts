@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { play, readScript } from '@kurvball/cast';
-import { notes } from '../tutorial/2/roles/notes.ts';
+import { notes } from '../roles/notes.ts';
 
 describe('the notes role on the fake engine', () => {
   it('saves the notes, and calls nothing else', () => {

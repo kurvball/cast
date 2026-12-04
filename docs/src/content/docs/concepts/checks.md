@@ -39,8 +39,8 @@ A run record holds what a run did, and none of what was said:
 - how it ended, answered, failed or cancelled, and why it failed.
 
 It holds hashes and names, never text, so you can keep it, compare two of them, and send it to a tool that compares
-runs, without keeping a transcript. With the rendering's hash, Cast can render what the agent was told again and show
-the difference.
+runs, without keeping a transcript. The rendering's hash says whether two runs started from the same text; to read that
+text, render the role again with the run's input, and the hashes match.
 
 ## What none of them do
 

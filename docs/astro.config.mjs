@@ -21,7 +21,7 @@ const llmsTxt = starlightLlmsTxt({
     {
       label: 'Learn',
       paths: ['concepts/**'],
-      description: 'roles and parts, renderings and engines, hashes and versions',
+      description: 'roles and parts, renderings and engines, hashes and versions, checks and run records',
     },
     {
       label: 'Do',
