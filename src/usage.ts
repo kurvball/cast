@@ -89,13 +89,13 @@ export const COMMANDS: readonly CommandSpec[] = [
       {
         flag: '--gate',
         says: 'Prints one gate answer, the shape every Kurvball tool’s --gate prints: ok, a one-line summary, Markdown details and an annotation on each role file. It writes nothing, and takes no --lock or --json.',
-        since: 'unreleased',
+        since: '1.3.0',
       },
       {
         flag: '--since',
         value: '<ref>',
         says: 'With --gate: checks out where the branch left that commit, inside the project, renders its roles, and shows each role whose words changed, with a diff of what its agent is told.',
-        since: 'unreleased',
+        since: '1.3.0',
       },
     ],
     example: 'rolecast check --lock',

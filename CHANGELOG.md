@@ -3,6 +3,14 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 1.3.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- `rolecast check --gate` prints the gate answer a pull request report reads, the shape every Kurvball tool's `--gate` prints: `ok`, a one-line summary, Markdown details, and an annotation on each role file for each finding. With `--since <ref>`, it checks out where the branch left that commit, inside the project, renders its roles, and shows each role whose words changed, its version, and a diff of what each example's agent is told.
+
 ## 1.2.0
 
 _Released 2026-12-04._
