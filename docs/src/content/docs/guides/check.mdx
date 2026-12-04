@@ -84,7 +84,11 @@ ignored ship_it in talker, because a verdict the talker gives, not a tool it cal
 
 The following run is on a branch that adds "Removed" to the notes role's headings, and raises its version:
 
-`<Code code={`$ pnpm exec rolecast check --gate --since HEAD\n${gateAnswer}`} lang="console" title="Terminal" />
+<Code
+  code={`$ pnpm exec rolecast check --gate --since HEAD\n${gateAnswer}`}
+  lang="console"
+  title="Terminal"
+/>
 
 - `ok` is false when `check` finds an error. A change to what an agent is told doesn't fail the gate on its own.
 - `summary` is the line a report shows in its list of gates.

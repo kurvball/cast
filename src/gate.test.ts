@@ -180,6 +180,44 @@ describe('the gate answer', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('shows the diffs that fit after one too long to, and writes no mention or strikethrough', () => {
+    const big = (words: string, id: string, version = 1) =>
+      role({
+        id,
+        version,
+        told: [identity('Hi.'), task.run((input: { x: string }) => input.x)],
+        examples: [{ name: 'x', input: { x: words } }],
+      }) as never;
+    const huge = Array.from({ length: 900 }, (_, i) => `line ${i}`).join('\n');
+    const changes = changesOf(
+      [
+        toldOf(big(huge.replaceAll('line', 'row'), 'a-big', 2), 'roles/a.ts'),
+        toldOf(big('after', 'b-small', 2), 'roles/b.ts'),
+        toldOf(big('after', 'c-small', 2), 'roles/c.ts'),
+      ],
+      [
+        toldOf(big(huge, 'a-big'), 'roles/a.ts'),
+        toldOf(big('before', 'b-small'), 'roles/b.ts'),
+        toldOf(big('before', 'c-small'), 'roles/c.ts'),
+      ],
+    );
+    const answer = gateAnswer(project, checked([]), changes);
+    expect(answer.details).toContain('**`b-small`, example "x"**');
+    expect(answer.details).toContain('**`c-small`, example "x"**');
+    expect(answer.details).toMatch(/1 diff more didn’t fit here/);
+    const mention = role({
+      id: 'mention',
+      version: 1,
+      told: [identity('Hi.'), task.run((input: { x: string }) => input.x)],
+      examples: [{ name: 'ask @octocat ~~now~~', input: { x: 'a' } }],
+    }) as never;
+    const was = toldOf(mention, 'roles/mention.ts');
+    const now = { ...was, hash: 'd'.repeat(64), examples: new Map([['ask @octocat ~~now~~', 'b']]) };
+    const escaped = gateAnswer(project, checked([]), changesOf([now], [was])).details!;
+    expect(escaped).not.toContain('@octocat');
+    expect(escaped).not.toContain('~~now');
+  });
+
   it('writes names as text, never as Markdown, and leaves out a file outside the repository', () => {
     const odd = role({
       id: 'odd',
@@ -294,6 +332,18 @@ describe('rolecast check --gate', () => {
     expect(broken.code).toBe(2);
     expect(existsSync(join(project, '.rolecast'))).toBe(false);
     expect(git(top, 'worktree', 'list').trim().split('\n')).toHaveLength(1);
+  });
+
+  it('refuses a base the branch shares no commit with, rather than compare with its tip', async () => {
+    const { top, project } = repository('unrelated');
+    git(top, 'checkout', '-q', '--orphan', 'elsewhere');
+    git(top, 'commit', '-qm', 'unrelated');
+    git(top, 'checkout', '-q', 'main');
+    expect(await command(['check', '--gate', '--since', 'elsewhere'], { cwd: project })).toMatchObject({
+      code: 2,
+      err: expect.stringContaining('shares with "elsewhere"'),
+    });
+    expect(existsSync(join(project, '.rolecast'))).toBe(false);
   });
 
   it('refuses --gate with --json or --lock, --since without --gate, a ref git lacks, and a ref that reads as an option', async () => {

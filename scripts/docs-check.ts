@@ -75,6 +75,8 @@ export function checkPage(file: string, text: string): Problem[] {
       return;
     }
     if (fenced) return;
+    if (/^\s*`<[A-Z]/.test(line))
+      add(at, 'has a component behind a backtick, which shows as text: start the line with <');
     if (line.trim() !== '') previous = line;
     if (/^\s*(import |<|\||#)/.test(line)) return;
     const prose = line.replace(/`[^`]*`/g, '').replace(/\]\([^)]*\)/g, ']');

@@ -22,6 +22,7 @@ const DETAILS_MOST = 10_000;
 const ANNOTATIONS_MOST = 1000;
 const DIFF_CELLS_MOST = 4_000_000;
 const NO_EXAMPLE = '';
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
 export interface GateAnnotation {
   file: string;
@@ -150,7 +151,10 @@ export function baseOf(top: string, ref: string): string {
   try {
     return git(top, ['merge-base', 'HEAD', ref]);
   } catch {
-    return git(top, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`]);
+    throw new CastError(
+      'usage',
+      `git finds no commit this branch shares with "${ref}", so there is nothing to compare with: fetch the history of both, such as actions/checkout with fetch-depth: 0.`,
+    );
   }
 }
 
@@ -166,8 +170,7 @@ export async function toldAt(project: Project, ref: string): Promise<Told[]> {
     clearScratch(scratch);
     process.kill(process.pid, signal);
   };
-  process.once('SIGINT', stop);
-  process.once('SIGTERM', stop);
+  for (const signal of SIGNALS) process.once(signal, stop);
   try {
     clearStale(top, scratch);
     mkdirSync(scratch, { recursive: true });
@@ -183,8 +186,7 @@ export async function toldAt(project: Project, ref: string): Promise<Told[]> {
     const loaded = await loadProject(at);
     return loaded.roles.map(({ role, file }) => toldOf(role, path.relative(at, file)));
   } finally {
-    process.removeListener('SIGINT', stop);
-    process.removeListener('SIGTERM', stop);
+    for (const signal of SIGNALS) process.removeListener(signal, stop);
     removeCheckout(top, dir);
     clearScratch(scratch);
   }
@@ -206,10 +208,8 @@ export function lineDiff(before: string, after: string): string {
   const y = b.slice(head, b.length - tail);
   const middle: { mark: ' ' | '-' | '+'; text: string }[] = [];
   if ((x.length + 1) * (y.length + 1) > DIFF_CELLS_MOST) {
-    middle.push(
-      ...x.map((text) => ({ mark: '-' as const, text })),
-      ...y.map((text) => ({ mark: '+' as const, text })),
-    );
+    for (const text of x) middle.push({ mark: '-', text });
+    for (const text of y) middle.push({ mark: '+', text });
   } else {
     const cols = y.length + 1;
     const common = new Uint32Array((x.length + 1) * cols);
@@ -313,7 +313,8 @@ export const markdown = (text: string): string =>
   text
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/[\\`*_[\]<>|#]/g, (mark) => `\\${mark}`);
+    .replace(/[\\`*_[\]<>|#~]/g, (mark) => `\\${mark}`)
+    .replaceAll('@', '@\u200b');
 
 const fence = (text: string) => {
   const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map((match) => match[0].length));
@@ -399,7 +400,7 @@ function detailsOf(result: CheckResult, changes: readonly RoleChange[] | null): 
   let diffsLeft = 0;
   for (const change of changes ?? []) {
     for (const example of change.examples) {
-      if (diffsLeft > 0) {
+      if (!budget.fits('x'.repeat(80))) {
         diffsLeft += 1;
         continue;
       }
@@ -407,13 +408,13 @@ function detailsOf(result: CheckResult, changes: readonly RoleChange[] | null): 
       const marks = fence(diff);
       const block = `**\`${change.id}\`, ${exampleName(example.name)}**\n\n${marks}diff\n${diff}\n${marks}`;
       if (budget.fits(block)) budget.add(block);
-      else diffsLeft = 1;
+      else diffsLeft += 1;
     }
   }
   if (diffsLeft > 0) left.push(plural(diffsLeft, 'diff', 'diffs'));
   if (left.length > 0)
     budget.add(
-      `${left.join(', ')} more didn’t fit here: the annotations hold every finding and changed role, and \`rolecast check --gate --since <base>\` shows each diff.`,
+      `${left.join(', ')} more didn’t fit here: the annotations hold every finding and changed role, and \`rolecast render <role> --target claude-code --example <name>\` on each commit shows an example in full.`,
     );
   return budget.value() === '' ? undefined : budget.value();
 }
