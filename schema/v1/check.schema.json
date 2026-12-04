@@ -85,21 +85,9 @@
               "required": ["rule", "level", "says"],
               "properties": {
                 "rule": {
-                  "description": "Errors: undeclared-tool, contract-tool, no-example, unstable, renders-nowhere, refused-keyword (a warning for a role that never renders for the Messages API), unraised, lowered. Warnings: unnamed-tool (the contract's own tool), outside-text, order, provider-schema.",
-                  "enum": [
-                    "contract-tool",
-                    "lowered",
-                    "no-example",
-                    "order",
-                    "outside-text",
-                    "provider-schema",
-                    "refused-keyword",
-                    "renders-nowhere",
-                    "undeclared-tool",
-                    "unnamed-tool",
-                    "unraised",
-                    "unstable"
-                  ]
+                  "description": "The rule, one lowercase word or words joined by hyphens, so a new rule needs no new schema. Errors: undeclared-tool, contract-tool, no-example, unstable, renders-nowhere, refused-keyword (a warning for a role that never renders for the Messages API), unraised, lowered. Warnings: unnamed-tool (the contract's own tool), unknown-tool (a snake_case name the text calls that no role declares, while check.tools is unset), outside-text, order, provider-schema.",
+                  "type": "string",
+                  "pattern": "^[a-z]+(-[a-z]+)*$"
                 },
                 "level": {
                   "enum": ["error", "warning"]
@@ -114,6 +102,16 @@
                 "section": {
                   "description": "The section the finding is about.",
                   "type": "string"
+                },
+                "end": {
+                  "description": "True when the finding is in the role's end, the text after the last section.",
+                  "const": true,
+                  "x-added-in": "unreleased"
+                },
+                "description": {
+                  "description": "The tool whose description the finding is in.",
+                  "type": "string",
+                  "x-added-in": "unreleased"
                 },
                 "example": {
                   "description": "The example whose rendering showed it.",

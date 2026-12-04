@@ -326,38 +326,122 @@ describe('check', () => {
       [shipper, ended, described].map((each) => ({ role: each, file: `${each.id}.ts` })),
       {},
     );
-    expect(result.roles[1]!.findings).toContainEqual(
-      expect.objectContaining({ rule: 'undeclared-tool', tool: 'ship_it', section: 'end' }),
-    );
-    expect(result.roles[2]!.findings).toContainEqual(
-      expect.objectContaining({
-        rule: 'undeclared-tool',
-        tool: 'ship_it',
-        section: 'the description of note_it',
-      }),
-    );
+    const [end] = result.roles[1]!.findings.filter((finding) => finding.rule === 'undeclared-tool');
+    expect(end).toMatchObject({ tool: 'ship_it', end: true });
+    expect(end!.section).toBeUndefined();
+    expect(end!.says).toMatch(/^The role's end names the tool "ship_it"/);
+    const [inDescription] = result.roles[2]!.findings.filter((finding) => finding.rule === 'undeclared-tool');
+    expect(inDescription).toMatchObject({ tool: 'ship_it', description: 'note_it' });
+    expect(inDescription!.section).toBeUndefined();
+    const named = make({ id: 'named', told: [protocol('Call ship_it.', { name: 'end' }), ...told] });
+    const [inSection] = checkRoles(
+      [shipper, named].map((each) => ({ role: each, file: `${each.id}.ts` })),
+      {},
+    ).roles[1]!.findings;
+    expect(inSection).toMatchObject({ section: 'end', example: 'job' });
+    expect(inSection!.says).toMatch(/^The section "end"/);
   });
 
-  it('finds a one-word tool called, in backticks with arguments, or named as a tool', () => {
-    for (const text of [
-      'Call `wave()`.',
-      'Then `wave({ hand: "left" })`.',
-      'Use the wave tool.',
-      'Call wave when done.',
-    ])
+  it('never takes a contract tool as named because another tool describes it', () => {
+    const silent = make({
+      id: 'silent',
+      tools: [
+        shipIt,
+        tool({ name: 'note_it', description: 'Notes it, before ship_it.', inputSchema: { type: 'object' } }),
+      ],
+      contract: { endsWith: 'ship_it' },
+      told: [protocol('Work, then stop.'), ...told],
+    });
+    expect(rulesOf([silent])[0]).toContain('warning unnamed-tool');
+  });
+
+  it('finds a one-word tool in backticks, with or without arguments, or named as a tool, and never in plain prose', () => {
+    for (const text of ['Call `wave()`.', 'Then `wave({ hand: "left" })`.', 'Use the wave tool.'])
       expect(mentions(text, 'wave'), text).toBe(true);
-    for (const text of ['Wave if you see us.', 'A wave of changes.', 'wavelength'])
+    for (const text of [
+      'Wave if you see us.',
+      'A wave of changes.',
+      'wavelength',
+      'Call wave when done.',
+      'They call wave after wave.',
+    ])
       expect(mentions(text, 'wave'), text).toBe(false);
+    const sayer = make({
+      id: 'sayer',
+      tools: [tool({ name: 'say', description: 'Says.', inputSchema: {} })],
+    });
+    const prose = make({
+      id: 'prose',
+      told: [protocol('Call say what you mean. They call say after say.'), ...told],
+    });
+    expect(rulesOf([sayer, prose])[1]).toEqual([]);
   });
 
-  it('without check.tools, takes a tool-shaped name the text calls as a tool, so one role alone still fails', () => {
+  it('warns, without check.tools, when the text calls a snake_case name no role declares, and fails nothing', () => {
     const alone = make({
       id: 'alone',
       told: [protocol('When a rule is missing, call suggest_rule.'), ...told],
     });
-    expect(rulesOf([alone])[0]).toContain('error undeclared-tool');
-    const listed = checkRoles([{ role: alone, file: 'a.ts' }], {}, { tools: ['draft_plan'] });
-    expect(listed.ok).toBe(true);
+    const result = checkRoles([{ role: alone, file: 'a.ts' }], {});
+    expect(result.ok).toBe(true);
+    expect(result.roles[0]!.findings).toContainEqual(
+      expect.objectContaining({
+        rule: 'unknown-tool',
+        level: 'warning',
+        tool: 'suggest_rule',
+        example: 'job',
+      }),
+    );
+    expect(
+      checkRoles([{ role: alone, file: 'a.ts' }], {}, { tools: ['draft_plan'] }).roles[0]!.findings,
+    ).toEqual([]);
+    expect(
+      checkRoles([{ role: alone, file: 'a.ts' }], {}, { tools: ['suggest_rule'] }).roles[0]!.findings,
+    ).toContainEqual(expect.objectContaining({ rule: 'undeclared-tool', level: 'error' }));
+  });
+
+  it('takes ordinary prose and code for what it is: no finding for hyphenated words, built-ins or functions', () => {
+    for (const sentence of [
+      'Use a read-only tool to look first.',
+      'The built-in tool is enough.',
+      'Prefer a command-line tool over a script.',
+      'Call the on-call engineer if the deploy fails.',
+      'Never call third-party services.',
+      'Calling long-running commands blocks the turn.',
+      'Call the sign-in endpoint with the token.',
+      'Invoke the fall-back when the cache misses.',
+      'Call follow-up questions out early.',
+      'Call `Read` on the file before you edit it.',
+      'Call `Bash(git status)` first.',
+      'Call `main()` only from the entry file.',
+      'Never call `eval()` or `exec()`.',
+      'Call `parse_args()` from the entry file.',
+    ]) {
+      const plain = make({ id: 'plain', told: [protocol(sentence), ...told] });
+      expect(rulesOf([plain])[0], sentence).toEqual([]);
+    }
+  });
+
+  it("fails a declared tool its own server's disallowedTools takes away, by name or whole server", () => {
+    const native = (claudeCode: Record<string, unknown>) => ({ 'claude-code': claudeCode });
+    for (const taken of ['mcp__s__ship_it', 'mcp__s']) {
+      const takenRole = make({
+        id: 'taken',
+        toolServer: 's',
+        tools: [shipIt],
+        native: native({ disallowedTools: [taken] }),
+        told: [protocol('Call ship_it.'), ...told],
+      });
+      expect(rulesOf([takenRole])[0], taken).toContain('error undeclared-tool');
+    }
+    const partly = make({
+      id: 'partly',
+      native: native({ allowedTools: ['Bash'], disallowedTools: ['Bash(rm:*)'] }),
+      told: [protocol('Run the tests with `Bash`.'), ...told],
+    });
+    expect(checkRoles([{ role: partly, file: 'p.ts' }], {}, { tools: ['Bash'] }).roles[0]!.findings).toEqual(
+      [],
+    );
   });
 
   it('counts a tool granted through allowedTools, and fails one taken away by disallowedTools', () => {

@@ -12,6 +12,8 @@ export interface Finding {
   readonly says: string;
   readonly tool?: string;
   readonly section?: string;
+  readonly end?: true;
+  readonly description?: string;
   readonly example?: string;
   readonly target?: string;
 }
@@ -118,47 +120,49 @@ const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\
 
 const QUALIFIED = /mcp__[A-Za-z0-9_-]+?__(?=[A-Za-z0-9_-])/g;
 const QUALIFIED_TOOL = /mcp__([A-Za-z0-9_-]+?)__([A-Za-z0-9_-]+)/g;
-const CALL = '(?:[Cc]all(?:s|ing)?|[Ii]nvok(?:e|es|ing))\\s+(?:the\\s+)?';
+const CALLED = new RegExp(
+  '(?:[Cc]all(?:s|ing)?|[Ii]nvok(?:e|es|ing))\\s+(?:the\\s+)?`?([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)`?(?![A-Za-z0-9_(-])',
+  'g',
+);
 
 export function mentions(text: string, name: string, loose = false): boolean {
   const plain = text.replace(QUALIFIED, '');
   const word = `(?<![A-Za-z0-9_-])${escape(name)}(?![A-Za-z0-9_-])`;
   if (loose) return new RegExp(word, 'i').test(plain);
   if (/[_-]/.test(name)) return new RegExp(word).test(plain);
-  return [
-    `\`${escape(name)}[\`(]`,
-    `${CALL}${escape(name)}(?![A-Za-z0-9_-])`,
-    `(?<![A-Za-z0-9_-])${escape(name)}\\s+tool\\b`,
-  ].some((pattern) => new RegExp(pattern).test(plain));
+  return [`\`${escape(name)}[\`(]`, `(?<![A-Za-z0-9_-])${escape(name)}\\s+tool\\b`].some((pattern) =>
+    new RegExp(pattern).test(plain),
+  );
 }
 
 export function calledNames(text: string): string[] {
-  const plain = text.replace(QUALIFIED, '');
-  const found = new Set<string>();
-  const tool = '[A-Za-z][A-Za-z0-9]*(?:[_-][A-Za-z0-9]+)+';
-  for (const pattern of [
-    `${CALL}\`?(${tool})(?![A-Za-z0-9_-])`,
-    `${CALL}\`([A-Za-z][A-Za-z0-9_-]*)[\`(]`,
-    `(?<![A-Za-z0-9_-])\`?(${tool})\`?\\s+tool\\b`,
-  ])
-    for (const match of plain.matchAll(new RegExp(pattern, 'g'))) found.add(match[1]!);
-  return [...found];
+  return [...new Set([...text.replace(QUALIFIED, '').matchAll(CALLED)].map((match) => match[1]!))];
 }
 
 interface Seen {
   readonly example: string | null;
-  readonly section: string;
+  readonly section: string | null;
+  readonly end?: true;
+  readonly description?: string;
   readonly text: string;
 }
 
 function placeOf(where: Seen): string {
-  const place =
-    where.section === 'end'
-      ? "The role's end"
-      : where.section.startsWith('the description of ')
-        ? `The description of the tool "${where.section.slice('the description of '.length)}"`
-        : `The section "${where.section}"`;
+  const place = where.end
+    ? "The role's end"
+    : where.description !== undefined
+      ? `The description of the tool "${where.description}"`
+      : `The section "${where.section}"`;
   return `${place}${where.example === null ? '' : ` (example "${where.example}")`}`;
+}
+
+function located(where: Seen): Pick<Finding, 'section' | 'end' | 'description' | 'example'> {
+  return {
+    ...(where.section === null ? {} : { section: where.section }),
+    ...(where.end ? { end: true as const } : {}),
+    ...(where.description === undefined ? {} : { description: where.description }),
+    ...(where.example === null ? {} : { example: where.example }),
+  };
 }
 
 function seenIn(role: Role<unknown>): Seen[] {
@@ -178,10 +182,11 @@ function seenIn(role: Role<unknown>): Seen[] {
         );
   return [
     ...told,
-    ...(role.end === '' ? [] : [{ example: null, section: 'end', text: role.end }]),
+    ...(role.end === '' ? [] : [{ example: null, section: null, end: true as const, text: role.end }]),
     ...role.tools.map((tool) => ({
       example: null,
-      section: `the description of ${tool.name}`,
+      section: null,
+      description: tool.name,
       text: tool.description,
     })),
   ];
@@ -285,20 +290,23 @@ function findingsOf(
   }
   const seen = seenIn(role);
   const native = role.native['claude-code'];
-  const base = (entry: string) => entry.replace(/\(.*$/, '');
-  const allowed = new Set((native?.allowedTools ?? []).map(base));
-  const disallowed = new Set((native?.disallowedTools ?? []).map(base));
-  const granted = (name: string) => (declared.has(name) || allowed.has(name)) && !disallowed.has(name);
+  const allowed = new Set((native?.allowedTools ?? []).map((entry) => entry.replace(/\(.*$/, '')));
+  const disallowed = new Set((native?.disallowedTools ?? []).filter((entry) => !entry.includes('(')));
+  const own = role.toolServer;
+  const deniedOn = (server: string, name: string) =>
+    disallowed.has(`mcp__${server}__${name}`) || disallowed.has(`mcp__${server}`);
+  const granted = (name: string) =>
+    (declared.has(name) || allowed.has(name)) &&
+    !disallowed.has(name) &&
+    !(own !== null && declared.has(name) && deniedOn(own, name));
   const grantedOn = (server: string, name: string) =>
-    !disallowed.has(`mcp__${server}__${name}`) &&
-    !disallowed.has(`mcp__${server}`) &&
-    ((server === role.toolServer && granted(name)) ||
+    !deniedOn(server, name) &&
+    ((server === own && granted(name)) ||
       allowed.has(`mcp__${server}__${name}`) ||
       allowed.has(`mcp__${server}`));
   const known = new Set([
     ...all.flatMap(({ role: other }) => other.tools.map((tool) => tool.name)),
     ...(options.tools ?? []),
-    ...(options.tools === undefined ? seen.flatMap((each) => calledNames(each.text)) : []),
   ]);
   const found = new Map<string, { where: Seen; qualified: boolean }>();
   for (const each of seen) {
@@ -320,13 +328,29 @@ function findingsOf(
       level: 'error',
       says: `${placeOf(where)} names the tool "${name}", ${qualified && declared.has(name) ? "on a server that isn't its tool server" : "which this role isn't granted"}: the agent would be told to call a tool it can't.`,
       tool: name,
-      section: where.section,
-      ...(where.example === null ? {} : { example: where.example }),
+      ...located(where),
     });
+  }
+  if (options.tools === undefined) {
+    const called = new Map<string, Seen>();
+    for (const each of seen)
+      for (const name of calledNames(each.text))
+        if (!called.has(name) && !known.has(name) && !granted(name) && !ignored.has(name))
+          called.set(name, each);
+    for (const [name, where] of [...called].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+      add({
+        rule: 'unknown-tool',
+        level: 'warning',
+        says: `${placeOf(where)} tells the agent to call "${name}", which no role declares: if it is a tool, grant it. List your product's tools in check.tools, and check fails a role told about one it isn't granted.`,
+        tool: name,
+        ...located(where),
+      });
+    }
   }
   const contract = role.contract;
   if ('endsWith' in contract && declared.has(contract.endsWith)) {
-    if (!seen.some((each) => mentions(each.text, contract.endsWith, true))) {
+    const told = seen.filter((each) => each.description === undefined);
+    if (!told.some((each) => mentions(each.text, contract.endsWith, true))) {
       add({
         rule: 'unnamed-tool',
         level: 'warning',

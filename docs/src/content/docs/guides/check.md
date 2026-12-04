@@ -29,6 +29,7 @@ an error, and lists the warnings.
 | Rule              | Says                                                                                 |
 | ----------------- | ------------------------------------------------------------------------------------ |
 | `unnamed-tool`    | The contract ends with a tool the text never tells the agent about                   |
+| `unknown-tool`    | While `check.tools` is unset, the text calls a snake_case name no role declares      |
 | `outside-text`    | A section carries outside text, and no rules section says outside text is data       |
 | `order`           | A fixed or per-project section comes after a per-run one                             |
 | `provider-schema` | A `providerSchema` whose properties, required fields or types differ from the schema |
@@ -40,21 +41,21 @@ reads: the text every example renders, every section of it, the role's `end`, an
 the name wherever it comes from: a fixed sentence, a block that lists waiting messages and what to do about them, or
 outside text in the input, such as a learning someone wrote. It is an error, and `rolecast check` exits 1.
 
-`check` knows a name is a tool when:
+`check` knows a name is a tool when a role of the project declares it, when it is qualified (`mcp__<server>__<tool>`,
+whatever the server's name), or when `cast.config.ts` lists it in `check.tools`. List every tool your product runs
+there. Until you do, a snake_case name the text tells the agent to call ("call suggest_rule") that no role declares is
+an `unknown-tool` warning: check can't tell a tool from a function in code, so it asks. Once `check.tools` is set, that
+list decides, and the warning stops. Claude Code's own tools, such as `Read` or `Bash`, are tools to check only when
+`check.tools` lists them.
 
-- a role of the project declares it;
-- it is qualified, `mcp__<server>__<tool>`, whatever the server's name;
-- `cast.config.ts` lists it in `check.tools`;
-- or, while `check.tools` is unset, the text calls it: "call `suggest_rule`", "invoke ship_it", "the ship_it tool". A
-  name the text calls this way needs `_` or `-`, or backticks.
+A tool name with `_` or `-` matches as a whole word. A one-word name such as `wave` matches in backticks (`` `wave` ``
+or `` `wave()` ``) or as "the wave tool"; written plainly ("call wave") it reads as a word, so write one-word tool
+names in backticks.
 
-List every tool your product runs in `check.tools`. Then that list decides, and a name the text calls is a tool only
-when the list has it. A tool name with `_` or `-` matches as a whole word. A one-word name such as `wave` matches in
-backticks (`` `wave` `` or `` `wave()` ``), after "call" or "invoke", or as "the wave tool", so ordinary prose doesn't
-trip it.
-
-A role is granted the tools it declares, on its own tool server, and what its Claude Code options allow
-(`native['claude-code'].allowedTools`, a whole server with `mcp__<server>`), less what they disallow.
+A role is granted the tools it declares on its own tool server, and what its Claude Code options allow
+(`native['claude-code'].allowedTools`, a whole server with `mcp__<server>`). An entry of `disallowedTools` takes a tool
+away, by its name, by `mcp__<server>__<tool>` or with its whole server; an entry with a pattern, such as
+`Bash(rm:*)`, only narrows the tool, and leaves it granted.
 
 Fix the role, never the check: grant the tool, or stop naming it. When a word is truly not a tool in that text, such
 as a verdict the agent answers with that shares a tool's name, `check.ignoreToolNames` takes it with the reason. An

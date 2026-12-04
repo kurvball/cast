@@ -45,8 +45,8 @@ export default defineConfig({ roles: ['roles/*.ts'], lock: 'agents/cast.lock.jso
 <Since v="0.3.0" />
 
 A list of every tool name your product runs. Default none. `rolecast check` then fails a role whose text names one of
-them that the role isn't granted, even when no other role declares it. While it is unset, `check` also takes a
-tool-shaped name the text calls ("call `suggest_rule`") as a tool; once it is set, this list decides.
+them that the role isn't granted, even when no other role declares it. While it is unset, a snake_case name the text
+calls ("call suggest_rule") that no role declares is an `unknown-tool` warning; once it is set, this list decides.
 
 ```ts title="cast.config.ts"
 export default defineConfig({ roles: ['roles/*.ts'], check: { tools: ['deploy_app', 'open_ticket'] } });
