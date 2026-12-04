@@ -88,13 +88,13 @@ export const COMMANDS: readonly CommandSpec[] = [
       { ...JSON_OPTION, since: '0.3.0' },
       {
         flag: '--gate',
-        says: "Prints one gate answer, Marquee's shape: ok, a one-line summary, Markdown details and an annotation on each role file. It writes nothing, and takes no --lock or --json.",
+        says: 'Prints one gate answer, the shape every Kurvball tool’s --gate prints: ok, a one-line summary, Markdown details and an annotation on each role file. It writes nothing, and takes no --lock or --json.',
         since: 'unreleased',
       },
       {
         flag: '--since',
         value: '<ref>',
-        says: 'With --gate: checks the commit out beside the project, renders its roles, and shows each role whose words changed, with a diff of what its agent is told.',
+        says: 'With --gate: checks out where the branch left that commit, inside the project, renders its roles, and shows each role whose words changed, with a diff of what its agent is told.',
         since: 'unreleased',
       },
     ],
