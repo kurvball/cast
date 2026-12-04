@@ -3,6 +3,14 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 1.1.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- `toldLink(rendering)` gives what a run record keeps of what its agent was told: `{ role: { id, version, hash }, rendering, target }`, from a rendering of any target, so a run and the words it started from sit side by side.
+
 ## 1.0.0
 
 _Released 2026-12-04._
