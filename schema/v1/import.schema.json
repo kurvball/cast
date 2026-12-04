@@ -3,7 +3,7 @@
   "$id": "https://cast.kurvball.ca/schema/v1/import.schema.json",
   "title": "rolecast import --json",
   "description": "The role written from the captures, and whether it tells its agent each capture byte for byte. It exits 1 when it doesn't.",
-  "x-added-in": "unreleased",
+  "x-added-in": "1.6.0",
   "type": "object",
   "required": ["v", "ok", "role", "file", "inConfig", "sections", "examples"],
   "properties": {
