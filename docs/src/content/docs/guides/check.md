@@ -71,6 +71,50 @@ ignored ship_it in talker, because a verdict the talker gives, not a tool it cal
 2 roles: 0 errors, 0 warnings, 1 ignored name.
 ```
 
+## Answer a pull request's gate
+
+`rolecast check --gate` prints one gate answer instead: the JSON a pull request report reads from every Kurvball tool,
+in Marquee's shape. With `--since`, it also shows what each agent is told that changed since that commit.
+
+1. Fetch the base, so git has it: `actions/checkout` with `fetch-depth: 0`.
+2. Run `rolecast check --gate --since origin/<base>`.
+3. Hand its output to the report. It exits 0 when `ok` is true, and 1 when it is false.
+
+The following run is on a branch that adds "Removed" to the notes role's headings, and raises its version:
+
+````console title="Terminal"
+$ pnpm exec rolecast check --gate --since HEAD
+{
+  "v": 1,
+  "ok": true,
+  "summary": "1 role changed what its agent is told; no error, no warning",
+  "details": "### What agents are told\n\n| Role | Version | What changed |\n| --- | --- | --- |\n| `notes` | 1 → 2 | 1 example |\n\n#### `notes`, example \"two changes\"\n\n```diff\n  …\n  \n- Group the changes under Added, Changed and Fixed.\n+ Group the changes under Added, Changed, Fixed and Removed.\n  \n  …\n```",
+  "annotations": [
+    {
+      "file": "roles/notes.ts",
+      "level": "notice",
+      "title": "told-changed",
+      "message": "What this role tells its agent changed, in 1 example: \"two changes\". Version 1 → 2.",
+      "id": "told-changed:notes"
+    }
+  ],
+  "tool": {
+    "name": "cast",
+    "version": "1.2.0"
+  }
+}
+````
+
+- `ok` is false when `check` finds an error. A change to what an agent is told doesn't fail the gate on its own.
+- `summary` is the line a report shows in its list of gates.
+- `details` is Markdown: the findings, the roles whose words changed with their versions, and a diff of what each
+  example's agent is told.
+- Each finding is an annotation on its role file, on the line that names the tool when there is one. Each role that
+  changed is a `notice`. An annotation's `id` stays the same from run to run.
+
+To compare, `--since` checks the commit out in `.rolecast/` beside your roles, so their imports resolve as yours do,
+renders its roles, and removes the checkout. `--gate` writes nothing else, so it takes no `--lock` or `--json`.
+
 ## The lock
 
 `rolecast check --lock` writes `cast.lock.json` when nothing fails. Commit it. From then on, a role whose hash changes

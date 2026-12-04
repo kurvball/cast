@@ -79,13 +79,24 @@ export const COMMANDS: readonly CommandSpec[] = [
   },
   {
     name: 'check',
-    synopsis: 'rolecast check [--lock] [--json]',
-    says: 'Checks every role without calling a model.',
-    exits: '0, 1 on an error in any role, or 2 when the config or a role is wrong.',
+    synopsis: 'rolecast check [--lock] [--json] | rolecast check --gate [--since <ref>]',
+    says: 'Checks every role without calling a model. With --gate it prints the gate answer a pull request report reads, and with --since it shows what each agent is told that changed since that commit.',
+    exits: '0, 1 on an error in any role, or 2 when the command, the config or a role is wrong.',
     since: '0.3.0',
     options: [
       { flag: '--lock', says: 'Writes cast.lock.json when nothing fails.', since: '0.3.0' },
       { ...JSON_OPTION, since: '0.3.0' },
+      {
+        flag: '--gate',
+        says: "Prints one gate answer, Marquee's shape: ok, a one-line summary, Markdown details and an annotation on each role file. It writes nothing, and takes no --lock or --json.",
+        since: 'unreleased',
+      },
+      {
+        flag: '--since',
+        value: '<ref>',
+        says: 'With --gate: checks the commit out beside the project, renders its roles, and shows each role whose words changed, with a diff of what its agent is told.',
+        since: 'unreleased',
+      },
     ],
     example: 'rolecast check --lock',
   },

@@ -16,6 +16,7 @@ object whose schema is in `@kurvball/cast/schema/v1/`. Read the JSON, not the wo
 ```bash
 pnpm exec rolecast list --json     # every role: id, version, hash, file, lock state, parts, tools, examples
 pnpm exec rolecast check --json    # errors and warnings for every role; exit 1 on an error
+pnpm exec rolecast check --gate --since main   # a pull request's gate answer, with what each agent is told that changed
 ```
 
 `cast.config.ts` names the role modules. Each exported `role(...)` is a role.

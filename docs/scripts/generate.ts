@@ -202,6 +202,10 @@ function json(): string[] {
     '`{"v": 1, "ok": false, "error": {"code", "says"}}`. A new optional field is added within v1; a field that changes or',
     'goes is a new folder, `schema/v2/`, and a major release.',
     '',
+    '`rolecast check --gate` prints instead the gate answer every Kurvball tool gives a pull request, whose shape is',
+    "Marquee's: `https://marquee.kurvball.ca/schema/v1/check.schema.json#/$defs/answer`. It exits 0 when `ok` is true and",
+    '1 when it is false. [Cast at a gate](/guides/check/) shows one.',
+    '',
     ...sections,
   ];
 }
