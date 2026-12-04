@@ -4,6 +4,7 @@ import { render } from '../src/render.ts';
 import type { Role } from '../src/role.ts';
 import { developer } from '../docs/samples/guides/roles/developer.ts';
 import { reviewer } from '../docs/samples/guides/roles/reviewer.ts';
+import { startOptions } from '../docs/samples/guides/src/agent-start.ts';
 import { schemaValidator } from '../src/schema.ts';
 import { record, runSchema } from '../docs/samples/recipes/src/run-record.ts';
 
@@ -23,5 +24,24 @@ describe("the guides' roles, run as written", () => {
       const checked = checkRoles([{ role, file: `${role.id}.ts` }], {});
       expect(checked.roles[0]!.findings, role.id).toEqual([]);
     }
+  });
+});
+
+describe('the Agent SDK guide, run as written', () => {
+  it('gives the prompt, the options with what the host adds, and the run record link', () => {
+    const input = developer.examples[0]!.input;
+    const workshop = { command: 'node', args: ['workshop.mjs'] };
+    const start = startOptions(input, '/work', '/usr/bin/claude', workshop);
+    const rendering = render(developer, input, 'agent-sdk', { 'agent-sdk': { systemPrompt: 'append' } });
+    expect(start.prompt).toBe(rendering.prompt);
+    expect(start.options).toMatchObject({
+      systemPrompt: rendering.options.systemPrompt,
+      mcpServers: { workshop },
+      allowedTools: ['mcp__workshop'],
+      cwd: '/work',
+      pathToClaudeCodeExecutable: '/usr/bin/claude',
+      additionalDirectories: ['/work'],
+    });
+    expect(start.told).toEqual({ role: rendering.role, rendering: rendering.hash, target: 'agent-sdk' });
   });
 });

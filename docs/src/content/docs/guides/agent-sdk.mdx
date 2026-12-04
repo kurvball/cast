@@ -1,0 +1,70 @@
+---
+title: Render for the Agent SDK
+description: Render a role into the prompt and options Claude's Agent SDK takes, and see how each maps from the Claude Code CLI.
+type: guides
+sidebar:
+  order: 3
+---
+
+import { Code } from '@astrojs/starlight/components';
+import agentStart from '../../../../samples/guides/src/agent-start.ts?raw';
+
+A host that runs agents through Claude's Agent SDK starts each one with `query({ prompt, options })`. The `agent-sdk`
+target renders a role into both: `prompt` is the first user message, and `options` holds what the SDK takes from the
+role, named as the SDK names it.
+
+1. Render the role with `--target agent-sdk`, or `render(role, input, 'agent-sdk', options)`.
+2. Spread `rendering.options` into the SDK's options, and add what is the host's own: `cwd`,
+   `pathToClaudeCodeExecutable`, an in-process tool server.
+3. Call `query({ prompt: rendering.prompt, options })`, and keep `toldLink(rendering)` with the run.
+
+The following function renders the developer role from [Knowledge from Ashlar](/guides/ashlar/) for one session: the
+role's fixed text is appended to Claude Code's own system prompt, and its tool server, `workshop`, is a stdio server
+the launch gives.
+
+<Code code={agentStart} lang="ts" title="src/agent-start.ts" />
+
+`options` type-checks as the SDK's `Options` (checked against its 0.3.336), with no cast.
+
+## How it maps from the Claude Code CLI
+
+The target reads the same `native['claude-code']` options as the `claude-code` target, since both start Claude Code,
+and tells the agent the same words: `prompt` is the CLI rendering's first message, and the system prompt holds the same
+text.
+
+| Claude Code CLI                                        | Agent SDK                                                                       |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| the first message, after `--`                          | `prompt`                                                                        |
+| no system prompt flag (`systemPrompt: 'none'`)         | `systemPrompt: { type: 'preset', preset: 'claude_code' }`, Claude Code's own    |
+| `--append-system-prompt` (`'append'`)                  | the preset, with `append`                                                       |
+| `--system-prompt` (`'replace'`)                        | `systemPrompt` as the role's fixed text                                         |
+| `--model`, `--effort`                                  | `model`, `effort`                                                               |
+| `--setting-sources project,local`                      | `settingSources: ['project', 'local']`                                          |
+| `--settings <file>`                                    | `settings`                                                                      |
+| `--mcp-config <files>`                                 | `mcpServers`, each config an object: the launch's `toolServer` and `mcpServers` |
+| `--allowedTools mcp__<toolServer>`, and `allowedTools` | `allowedTools`, with `mcp__<toolServer>` whenever the role has a tool server    |
+| `--disallowedTools a,b`                                | `disallowedTools: ['a', 'b']`                                                   |
+| `--add-dir <dir>`                                      | `additionalDirectories`                                                         |
+| `--permission-mode`                                    | `permissionMode`                                                                |
+
+The hash covers what the agent is told and may do: the prompt, the system prompt, the model, the effort, the setting
+sources, the permission mode and the tools. It leaves out the launch's settings path, servers and folders, which differ
+from machine to machine.
+
+## What stays the host's
+
+- **The process:** `cwd`, `pathToClaudeCodeExecutable`, `env`, `abortController`, hooks and `canUseTool`.
+- **An in-process tool server:** one made with the SDK's `createSdkMcpServer` isn't JSON, so the host adds it to
+  `mcpServers` under the role's tool server's name. `mcp__<toolServer>` is already allowed.
+- **Bypassing permissions:** the SDK runs `permissionMode: 'bypassPermissions'` only with
+  `allowDangerouslySkipPermissions: true`. Cast renders the mode and never that switch: the host sets it on purpose.
+- **Thinking:** not rendered, as with the CLI target. Set the SDK's `thinking` in the host when you need it.
+
+## What the target refuses
+
+- An effort the SDK doesn't take: it takes `low`, `medium`, `high`, `xhigh` and `max`. Unlike the CLI target, it takes
+  an effort with no model.
+- A setting source or a permission mode the SDK doesn't name.
+- A tool server's config that isn't `{ command, args?, env? }` or `{ type: 'sse' | 'http', url, headers? }`, and a
+  config for the role's own tool server under `mcpServers` rather than `toolServer`.
+- A top-level group that mixes per-run and fixed sections, when the system prompt takes the fixed text.

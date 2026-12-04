@@ -9,7 +9,7 @@ call, no tool, no budget.
 
 ## Status
 
-Cast 1.0 holds roles, their renderings for Claude Code, the Messages API and a fake engine, hashes and the lock, and
+Cast holds roles, their renderings for the Claude Code CLI, Claude's Agent SDK, the Messages API and a fake engine, hashes and the lock, and
 `rolecast list`, `render`, `check`, `validate` and `play`. Before 1.0, it was proved against two products' own code:
 every request one sends and every first message the other's 13 agents get, each branch taken both ways, byte for
 byte. [docs/plans/v1.md](docs/plans/v1.md) is how it was built.

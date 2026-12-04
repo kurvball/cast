@@ -39,6 +39,17 @@ export type {
   SystemPromptMode,
 } from './targets/claude-code.ts';
 export type { FakeOptions, FakeRendering, FakeTool } from './targets/fake.ts';
+export type {
+  AgentSdkLaunch,
+  AgentSdkMcpServer,
+  AgentSdkOptions,
+  AgentSdkQueryOptions,
+  AgentSdkRendering,
+  AgentSdkSystemPrompt,
+  Effort,
+  PermissionMode,
+  SettingSource,
+} from './targets/agent-sdk.ts';
 export {
   play,
   readScript,

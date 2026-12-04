@@ -11,14 +11,14 @@
       "$ref": "common.schema.json#/$defs/v"
     },
     "target": {
-      "description": "The engine it is for.",
-      "enum": ["claude-code", "messages", "fake"]
+      "description": "The engine it is for. agent-sdk: Claude's Agent SDK, its query().",
+      "enum": ["claude-code", "messages", "fake", "agent-sdk"]
     },
     "role": {
       "$ref": "common.schema.json#/$defs/roleRef"
     },
     "hash": {
-      "description": "The hash of what the engine gets. messages: the SHA-256 of the body's exact JSON bytes. claude-code: the first message, the system prompt, the model, effort and tool settings, not the per-launch file names. fake: the text, tools, contract, model and effort.",
+      "description": "The hash of what the engine gets. messages: the SHA-256 of the body's exact JSON bytes. claude-code: the first message, the system prompt, the model, effort and tool settings, not the per-launch file names. fake: the text, tools, contract, model and effort. agent-sdk: the prompt, the system prompt, the model, effort and tool settings, not the launch's settings path, servers or folders.",
       "$ref": "common.schema.json#/$defs/hash"
     },
     "sections": {
@@ -102,6 +102,88 @@
       "description": "fake: the effort, if the role or the options give one.",
       "type": ["string", "null"],
       "x-added-in": "0.3.0"
+    },
+    "prompt": {
+      "description": "agent-sdk: the first user message, query()'s prompt.",
+      "type": "string",
+      "x-added-in": "unreleased"
+    },
+    "options": {
+      "description": "agent-sdk: the options to pass to query(), as the SDK names them; the host adds its own (cwd, pathToClaudeCodeExecutable, an in-process MCP server).",
+      "type": "object",
+      "x-added-in": "unreleased",
+      "required": ["systemPrompt"],
+      "properties": {
+        "systemPrompt": {
+          "description": "The preset {\"type\": \"preset\", \"preset\": \"claude_code\"}, with append when the role's fixed text is appended, or the role's fixed text alone when it replaces Claude Code's.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "required": ["type", "preset"],
+              "properties": {
+                "type": {
+                  "const": "preset"
+                },
+                "preset": {
+                  "const": "claude_code"
+                },
+                "append": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "effort": {
+          "enum": ["low", "medium", "high", "xhigh", "max"]
+        },
+        "settingSources": {
+          "type": "array",
+          "items": {
+            "enum": ["user", "project", "local"]
+          }
+        },
+        "settings": {
+          "description": "The settings file's path.",
+          "type": "string"
+        },
+        "mcpServers": {
+          "description": "Each MCP server's config by name: the role's tool server, then the others the launch gives.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "allowedTools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "disallowedTools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additionalDirectories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "permissionMode": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "allOf": [
