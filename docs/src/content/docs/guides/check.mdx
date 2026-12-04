@@ -116,14 +116,17 @@ adds, with the role's id in an `announce` block below its summary. The following
 <Code code={gateChangeset} lang="md" title=".changeset/notes-removed.md" />
 
 - Each line is `cast: <role id>`, for a role added, changed or removed. Lines for other tools, such as `rehearse:`,
-  are theirs, and Cast skips them, as it skips blank lines and lines that start with `#`.
-- The summary says why. A line that ends with a space, an em dash and its own words, such as
-  `cast: notes — removals get a heading`, gives that role its own why.
+  are theirs, and Cast skips them, as it skips blank lines and lines that start with `#`. A tool's name is lowercase
+  letters, digits and hyphens.
+- Every line needs a why. The summary gives it, and a line that ends with a space, an em dash and its own words, such
+  as `cast: notes — removals get a heading`, gives that role its own. An empty changeset with no summary needs the
+  dash on each line.
 - Cast reads only the changesets your branch adds, committed or not. A changeset already on the base was written for
   an earlier change.
-- A role no changeset announces is an `unannounced` error on its role file. A line Cast can't read is an
-  `announce-unreadable` error on that line of the changeset, and a line naming a role that exists neither on your
-  branch nor on the base is an `announce-unknown` warning.
+- A role no changeset announces is an `unannounced` error on its role file. A line Cast can't read, or one with no
+  why, is an `announce-unreadable` error on that line of the changeset. A line naming a role this project has neither
+  on your branch nor on the base is an `announce-unknown` notice: a typo, or a role of another project in the same
+  repository.
 - `--announce-from changesets` refuses to run when the repository has no `.changeset` folder at its top.
 
 The format is [Rehearse's](https://github.com/kurvball/rehearse), which reads its own `rehearse:` lines from the same

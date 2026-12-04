@@ -103,7 +103,7 @@ Errors: `undeclared-tool` (what the agent reads names a tool this role isn't gra
 included, the role's `end`, a tool's description), `contract-tool`, `no-example`, `unstable`, `renders-nowhere`,
 `refused-keyword` (give a `providerSchema`; a warning for a role that never renders for the Messages API), `unraised`,
 `lowered`, and with `--announce-from changesets`, `unannounced` and `announce-unreadable`. Warnings: `unnamed-tool`, `unknown-tool` (a snake_case name the text calls that no role declares, while
-`check.tools` is unset), `outside-text`, `order`, `provider-schema`, `announce-unknown` (a `cast:` line naming no role). A one-word tool name counts in backticks or as "the
+`check.tools` is unset), `outside-text`, `order`, `provider-schema`. A one-word tool name counts in backticks or as "the
 … tool". `check.ignoreToolNames` entries need a reason, and each is printed on every run.
 
 ## Read more

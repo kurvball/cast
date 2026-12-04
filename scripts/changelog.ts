@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { fenceCloses, fenceOpens, type Fence } from '../src/announce.ts';
 
 const VERSION_HEADING = /^## (\d+\.\d+\.\d+(?:-[\w.]+)?)$/;
 const HEADING = /^## /;
@@ -27,30 +28,41 @@ function placed(lines: string[]): string[] {
 }
 
 const COMMIT = /^- [0-9a-f]{7,40}: /;
-const ANNOUNCE_OPENS = /^\s*(`{3,}|~{3,})\s*announce\s*$/;
+const ENDS_AN_ENTRY = /^(#{1,6} |- )/;
 
-const closes = (line: string, fence: string): boolean => {
-  const marks = line.trim();
-  return marks.length >= fence.length && [...marks].every((mark) => mark === fence[0]);
-};
+function blockEnd(lines: readonly string[], from: number, fence: Fence): number {
+  for (let i = from + 1; i < lines.length; i += 1) {
+    if (fenceCloses(lines[i]!, fence)) return i;
+    if (ENDS_AN_ENTRY.test(lines[i]!)) return -1;
+  }
+  return -1;
+}
 
-function cleaned(lines: string[]): string[] {
+function isNew(lines: readonly string[], at: number): boolean {
+  if (!VERSION_HEADING.test(lines[at]!)) return false;
+  const next = lines.slice(at + 1).find((line) => line.trim() !== '');
+  return next === undefined || !DATED.test(next);
+}
+
+function cleaned(lines: readonly string[]): string[] {
   const out: string[] = [];
   let ours = false;
-  let announcing: string | null = null;
-  for (const line of lines) {
-    if (announcing !== null) {
-      if (closes(line, announcing)) announcing = null;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (HEADING.test(line)) ours = isNew(lines, i);
+    if (!ours) {
+      out.push(line);
       continue;
     }
-    if (HEADING.test(line)) ours = VERSION_HEADING.test(line);
-    const opens = ours ? ANNOUNCE_OPENS.exec(line) : null;
-    if (opens) {
-      announcing = opens[1]!;
-      while (out.at(-1)?.trim() === '') out.pop();
+    const fence = fenceOpens(line);
+    const end = fence === null ? -1 : blockEnd(lines, i, fence);
+    if (fence !== null && end !== -1) {
+      if (fence.info === 'announce') while (out.at(-1)?.trim() === '') out.pop();
+      else out.push(...lines.slice(i, end + 1));
+      i = end;
       continue;
     }
-    out.push(!ours ? line : /^\s+$/.test(line) ? '' : line.replace(COMMIT, '- '));
+    out.push(/^\s+$/.test(line) ? '' : line.replace(COMMIT, '- '));
   }
   return out;
 }

@@ -162,14 +162,17 @@ describe('the gate answer', () => {
     const said = { role: 'notes', why: 'Shorter.', file: '.changeset/kind.md', line: 7 };
     const announcements = {
       changesets: ['.changeset/kind.md'],
-      announced: [said, { ...said, role: 'typo', line: 8 }],
-      unreadable: [{ file: '.changeset/kind.md', line: 9, says: 'Cast can’t read “words”.' }],
+      announced: [said, { ...said, role: 'typo', line: 8 }, { ...said, role: 'typo', line: 10 }],
+      unreadable: [
+        { file: '.changeset/kind.md', line: 9, text: 'words', says: 'Cast can’t read “words”.' },
+        { file: '.changeset/kind.md', line: 12, text: 'words', says: 'Cast can’t read “words”.' },
+      ],
     };
     const answer = gateAnswer(project, checked([]), changes, announcements);
     expect(validAnswer(answer), JSON.stringify(validAnswer.errors)).toBe(true);
     expect(answer.ok).toBe(false);
     expect(answer.summary).toBe(
-      'What agents are told: 1 role changed, 1 added, 1 removed, 2 not announced; 3 errors, 1 warning',
+      'What agents are told: 1 role changed, 1 added, 1 removed, 2 not announced; 3 errors, no warning',
     );
     expect(answer.annotations).toEqual([
       expect.objectContaining({ file: 'roles/fresh.ts', level: 'error', id: 'unannounced:fresh' }),
@@ -179,17 +182,19 @@ describe('the gate answer', () => {
         line: 9,
         level: 'error',
         title: 'announce-unreadable',
-      }),
-      expect.objectContaining({
-        file: '.changeset/kind.md',
-        line: 8,
-        level: 'warning',
-        title: 'announce-unknown',
+        id: 'announce-unreadable:.changeset/kind.md:words',
       }),
       expect.objectContaining({
         file: 'roles/notes.ts',
         level: 'notice',
         message: expect.stringContaining('Announced in .changeset/kind.md.'),
+      }),
+      expect.objectContaining({
+        file: '.changeset/kind.md',
+        line: 8,
+        level: 'notice',
+        title: 'announce-unknown',
+        id: 'announce-unknown:.changeset/kind.md:typo',
       }),
     ]);
     expect(answer.details).toContain('| `notes` | 1 → 2 | example "one change" | `.changeset/kind.md` |');
@@ -199,7 +204,7 @@ describe('the gate answer', () => {
     const fine = gateAnswer(project, checked([]), changes.slice(2), { ...announcements, unreadable: [] });
     expect(fine).toMatchObject({
       ok: true,
-      summary: 'What agents are told: 1 role changed; no error, 1 warning',
+      summary: 'What agents are told: 1 role changed; no error, no warning',
     });
     expect(gateAnswer(project, checked([]), changes)).toMatchObject({
       ok: true,
@@ -369,7 +374,7 @@ describe('rolecast check --gate', () => {
     mkdirSync(join(top, '.changeset'));
     writeFileSync(join(top, '.changeset', 'config.json'), '{}\n');
     writeFileSync(
-      join(top, '.changeset', 'older.md'),
+      join(top, '.changeset', 'café older.md'),
       '---\n---\n\nAn older change.\n\n```announce\ncast: notes\n```\n',
     );
     git(top, 'add', '-A');
@@ -450,6 +455,12 @@ describe('rolecast check --gate', () => {
     expect(
       await command(['check', '--gate', '--announce-from', 'changesets'], { cwd: project }),
     ).toMatchObject({ code: 2, err: expect.stringContaining('needs `--since`') });
+    expect(
+      await command(['check', '--gate', '--since', 'HEAD', '--announce-from', 'changesets'], {
+        cwd: project,
+      }),
+    ).toMatchObject({ code: 2, err: expect.stringContaining('there is no such folder') });
+    writeFileSync(join(project, '.changeset'), 'not a folder\n');
     expect(
       await command(['check', '--gate', '--since', 'HEAD', '--announce-from', 'changesets'], {
         cwd: project,

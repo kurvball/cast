@@ -64,7 +64,7 @@ describe('a changeset’s announce block', () => {
 
   it('skips code that isn’t an announce block, however long its fence, and a file with no block', () => {
     const text = [
-      'A summary.',
+      '```inline``` code in the summary is no fence.',
       '',
       '````md',
       '```announce',
@@ -77,6 +77,16 @@ describe('a changeset’s announce block', () => {
       '```',
     ].join('\n');
     expect(announcedIn(text, FILE)).toEqual({ announced: [], unreadable: [] });
+    expect(
+      announcedIn(`${text}\n\n\`\`\`announce title="for tools"\ncast: notes\n\`\`\`\n`, FILE).announced,
+    ).toEqual([
+      {
+        role: 'notes',
+        why: '```inline``` code in the summary is no fence.',
+        file: FILE,
+        line: 14,
+      },
+    ]);
     expect(announcedIn('---\n---\n\nJust a summary.\n', FILE)).toEqual({ announced: [], unreadable: [] });
   });
 });

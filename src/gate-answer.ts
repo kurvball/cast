@@ -40,6 +40,16 @@ interface Verdict {
   readonly unreadable: readonly Unreadable[];
 }
 
+function once<T>(items: readonly T[], key: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const k = key(item);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 function verdictOf(
   result: CheckResult,
   changes: readonly RoleChange[] | null,
@@ -56,8 +66,11 @@ function verdictOf(
   return {
     unannounced: new Set(changes.filter((change) => !where.has(change.id)).map((change) => change.id)),
     where,
-    unknown: announcements.announced.filter((entry) => !known.has(entry.role)),
-    unreadable: announcements.unreadable,
+    unknown: once(
+      announcements.announced.filter((entry) => !known.has(entry.role)),
+      (entry) => `${entry.file}\0${entry.role}`,
+    ),
+    unreadable: once(announcements.unreadable, (entry) => `${entry.file}\0${entry.text}`),
   };
 }
 
@@ -68,7 +81,7 @@ function summaryOf(
 ): string {
   const errors =
     result.errors + (verdict === null ? 0 : verdict.unannounced.size + verdict.unreadable.length);
-  const warnings = result.warnings + (verdict === null ? 0 : verdict.unknown.length);
+  const warnings = result.warnings;
   const counts = `${errors === 0 ? 'no error' : plural(errors, 'error', 'errors')}, ${warnings === 0 ? 'no warning' : plural(warnings, 'warning', 'warnings')}`;
   if (changes === null) return `${plural(result.roles.length, 'role', 'roles')} checked: ${counts}`;
   const kinds = (['changed', 'added', 'removed'] as const)
@@ -197,7 +210,7 @@ function detailsOf(
       ),
       ...verdict.unknown.map(
         (entry) =>
-          `- ${code(entry.file)}, line ${entry.line}, announces \`${entry.role}\`, and no role has that id.`,
+          `- ${code(entry.file)}, line ${entry.line}, announces \`${entry.role}\`, and no role of this project has that id.`,
       ),
     ];
     const leftOut = table(budget, ['### Changesets', ''], lines);
@@ -327,14 +340,14 @@ export function gateAnswer(
     level: 'error',
     title: 'announce-unreadable',
     message: entry.says,
-    id: `announce-unreadable:${entry.file}:${entry.line}`,
+    id: `announce-unreadable:${entry.file}:${entry.text}`,
   }));
   const unknown: GateAnnotation[] = (verdict?.unknown ?? []).map((entry) => ({
     file: entry.file,
     line: entry.line,
-    level: 'warning',
+    level: 'notice',
     title: 'announce-unknown',
-    message: `The line announces ${entry.role}, and no role has that id, here or on the base.`,
+    message: `The line announces ${entry.role}, and no role of this project has that id, here or on the base: a typo, or a role of another project in this repository.`,
     id: `announce-unknown:${entry.file}:${entry.role}`,
   }));
   const annotations = [
@@ -342,8 +355,8 @@ export function gateAnswer(
     ...unannounced,
     ...unreadable,
     ...findingsAt('warning'),
-    ...unknown,
     ...notices,
+    ...unknown,
   ];
   const details = detailsOf(result, changes, verdict);
   return {
