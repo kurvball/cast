@@ -3,6 +3,14 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 1.7.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- The `skill` target renders a role as an agent skill's SKILL.md: a frontmatter with its name and description (from `native.skill`), a blank line, then what the role tells its agent. `rolecast import` reads an existing SKILL.md as a skill, so the role it writes renders the file back byte for byte, and its JSON says so in `skill`.
+
 ## 1.6.0
 
 _Released 2026-12-04._

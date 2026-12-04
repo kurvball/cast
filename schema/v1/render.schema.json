@@ -188,17 +188,17 @@
     "name": {
       "description": "skill: the skill's name, its frontmatter's name: the role's native skill name, or its id.",
       "type": "string",
-      "x-added-in": "unreleased"
+      "x-added-in": "1.7.0"
     },
     "description": {
       "description": "skill: when to use the skill, its frontmatter's description.",
       "type": "string",
-      "x-added-in": "unreleased"
+      "x-added-in": "1.7.0"
     },
     "skill": {
       "description": "skill: the SKILL.md, exactly: a frontmatter with name and description, a blank line, then what the role tells its agent.",
       "type": "string",
-      "x-added-in": "unreleased"
+      "x-added-in": "1.7.0"
     }
   },
   "allOf": [
