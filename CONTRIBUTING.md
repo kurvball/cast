@@ -77,11 +77,11 @@ rehearse: contracts/check.rehearse.yaml
 A field added is a minor release; a field removed, renamed or retyped is a major one and a new schema folder, as
 [RELEASING.md](RELEASING.md) says. Cast's release notes drop the `announce` block.
 
-Rehearse counts a scenario whose file your branch edits as changed on purpose ("edited"), and doesn't ask a
-changeset for it. Edit a file in `contracts/` only to change that contract, say so in your changeset, and expect the
-review to read its difference as a contract change. Each scenario checks its command's exit code and that it printed
-something, so a command that crashes fails its scenario; an exit code you mean to change is such an edit, to the
-scenario's `run`.
+Each scenario is marked `contract: true`, so editing it says nothing by itself: a changeset announces every change to
+a contract, whether its output changes, its file is edited (a new `run`, a new `setAside` rule), the set-aside rules in
+`rehearse.yaml` change, or it is renamed or removed (announce its old id). Each scenario checks its command's exit code
+and that it printed something, so a command that crashes fails its scenario; to change an exit code on purpose, change
+the scenario's `run` and announce it.
 
 On a branch for an older line, compare with that line's base instead:
 `pnpm exec rehearse compare --base "$(git merge-base HEAD origin/release/1.x)" --announce-from changesets 'contracts/**'`.
