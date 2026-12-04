@@ -56,7 +56,7 @@
     "docs:dev": "pnpm --filter cast-docs dev",
     "docs:preview": "pnpm --filter cast-docs preview",
     "changeset": "changeset",
-    "release:version": "changeset version && node scripts/changelog.ts && node scripts/since.ts && prettier --write CHANGELOG.md package.json schema",
+    "release:version": "changeset version && node scripts/changelog.ts && node scripts/since.ts && prettier --write CHANGELOG.md package.json schema src/usage.ts docs/src/content/docs",
     "release:publish": "node scripts/release.ts"
   },
   "dependencies": {
