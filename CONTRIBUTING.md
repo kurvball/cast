@@ -47,8 +47,31 @@ pnpm install
 | `pnpm typecheck`  | Runs `tsc --noEmit`.                                                                                                      |
 | `pnpm smoke`      | Packs Cast, installs the tarball in a fresh project and runs `rolecast` there.                                            |
 | `pnpm docs:build` | Builds the docs site, and fails on any warning or on any internal link or anchor that leads nowhere.                      |
+| `pnpm contracts`  | Runs every command's `--json` on the fixture in `contracts/`, on your branch and on `origin/main`, and compares them.     |
 
-All six pass before a pull request is merged, and CI runs them on Node 22 and 24.
+All seven pass before a pull request is merged. CI runs them on Node 22 and 24, and the contracts once, on Node 24.
+
+### The JSON contracts
+
+Other tools, agents and CI jobs read what `rolecast` prints with `--json`. Each file in `contracts/` is a
+[Rehearse](https://github.com/kurvball/rehearse) scenario that runs one command on the fixture project in
+`contracts/project/`, and `pnpm contracts` compares what it prints on your branch with what it prints on `main`. A
+difference fails unless a changeset your branch adds announces it, below its summary:
+
+````md title=".changeset/check-counts-notices.md"
+---
+'@kurvball/cast': minor
+---
+
+`rolecast check --json` counts notices, in `notices`.
+
+```announce
+rehearse: contracts/check.rehearse.yaml
+```
+````
+
+A field added is a minor release; a field removed, renamed or retyped is a major one and a new schema folder, as
+[RELEASING.md](RELEASING.md) says. Cast's release notes drop the `announce` block.
 
 To run Cast from source, without a build: `node src/cli.ts help`. `pnpm install` also points Git at `scripts/hooks`,
 whose `commit-msg` hook checks each commit message for reserved names before the commit exists.

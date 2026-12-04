@@ -1,0 +1,7 @@
+name: A role rendered for claude-code, as rolecast render --json prints it
+describe: What a host reads to launch an agent on the claude-code target. A field that changes here changes for every reader of render.schema.json.
+covers: ['src/command.ts', 'src/render.ts', 'src/role.ts', 'src/targets/claude-code.ts']
+run: cd contracts/project && node ../../src/cli.ts render answerer --target claude-code --example why --json > {{output}}/render.json
+output:
+  file: render.json
+  layout: json

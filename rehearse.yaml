@@ -1,0 +1,6 @@
+# Cast's JSON contracts: each command's --json output on a fixed fixture, compared with the base, so a shape that
+# changes fails the pull request unless a changeset announces it (contracts/*.rehearse.yaml).
+base: main
+prepare: pnpm install --frozen-lockfile --prefer-offline
+scenarios:
+  files: ['contracts/*.rehearse.yaml']

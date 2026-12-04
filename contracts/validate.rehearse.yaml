@@ -1,0 +1,7 @@
+name: An answer checked against its contract, as rolecast validate --json prints it
+describe: What a host reads after checking a real answer, here one the contract refuses. A field that changes here changes for every reader of validate.schema.json.
+covers: ['src/command.ts', 'src/validate.ts', 'src/role.ts']
+run: cd contracts/project && node ../../src/cli.ts validate answerer answers/unsure.json --json > {{output}}/validate.json || test $? -eq 1
+output:
+  file: validate.json
+  layout: json
