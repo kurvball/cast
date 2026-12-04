@@ -4,11 +4,16 @@ description: What rolecast mcp serves to agents, each tool with the command it m
 type: reference
 ---
 
+import Since from '../../../components/Since.astro';
+
+<Since v="unreleased" />
+
 `rolecast mcp` starts an [MCP](https://modelcontextprotocol.io) server on stdio, in the folder it starts in. The client
 starts it, talks to it over stdin and stdout, and stops it. It opens no port, and writes nothing but the protocol on
 stdout.
 
-Each call runs the command it mirrors, with `--json`, in a fresh process, so a role you just changed is read anew.
+Each call runs the command it mirrors, with `--json`, in a fresh process, so a role you just changed is read anew. A
+role module that prints as it loads prints on stderr, never into the answer.
 
 ## Its tools
 
@@ -33,7 +38,10 @@ read-only. `check --gate` isn't a tool: its answer is for a pull request report,
 - **A refusal is:** `isError: true`, with the command's error object in `content` and no `structuredContent`. Arguments
   the tool's schema doesn't allow are refused the same way, with the `usage` code.
 
-Every call is quick, so the server sends no progress notifications.
+Calls run side by side, so a `ping` is answered while one runs. A call that runs past two minutes, such as one whose
+role module never finishes loading, is stopped and answers with the `timeout` code. `notifications/cancelled` stops a
+call, which then gets no answer. A call that crashes answers with the `internal` code and the end of what it printed on
+stderr.
 
 ## Start it
 

@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
@@ -25,11 +25,13 @@ interface Tool {
   readonly args: Readonly<Record<string, Argument>>;
   readonly required?: readonly string[];
   readonly readOnly: boolean;
+  readonly positional?: readonly string[];
   readonly argv: (args: Readonly<Record<string, unknown>>) => string[];
 }
 
 const text = (args: Readonly<Record<string, unknown>>, name: string) => args[name] as string | undefined;
-const optional = (flag: string, value: string | undefined) => (value === undefined ? [] : [flag, value]);
+const optional = (flag: string, value: string | undefined) =>
+  value === undefined ? [] : [`${flag}=${value}`];
 
 export const TOOLS: readonly Tool[] = [
   {
@@ -58,11 +60,11 @@ export const TOOLS: readonly Tool[] = [
     },
     required: ['role', 'target'],
     readOnly: true,
+    positional: ['role'],
     argv: (args) => [
       'render',
       text(args, 'role')!,
-      '--target',
-      text(args, 'target')!,
+      `--target=${text(args, 'target')!}`,
       ...optional('--input', text(args, 'input')),
       ...optional('--example', text(args, 'example')),
     ],
@@ -87,6 +89,7 @@ export const TOOLS: readonly Tool[] = [
     },
     required: ['role', 'answer'],
     readOnly: true,
+    positional: ['role', 'answer'],
     argv: (args) => ['validate', text(args, 'role')!, text(args, 'answer')!],
   },
   {
@@ -102,11 +105,11 @@ export const TOOLS: readonly Tool[] = [
     },
     required: ['role', 'script'],
     readOnly: true,
+    positional: ['role'],
     argv: (args) => [
       'play',
       text(args, 'role')!,
-      '--script',
-      text(args, 'script')!,
+      `--script=${text(args, 'script')!}`,
       ...optional('--input', text(args, 'input')),
       ...optional('--example', text(args, 'example')),
     ],
@@ -120,25 +123,41 @@ const schemaFile = (name: string) =>
 const without = (object: Record<string, unknown>, keys: readonly string[]) =>
   Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
 
-function inline(value: unknown, from: Record<string, unknown>): unknown {
-  if (Array.isArray(value)) return value.map((item) => inline(item, from));
+const NOTES = new Set(['description', 'title', 'x-added-in', '$comment']);
+
+function inline(value: unknown, from: Record<string, unknown>, seen: readonly string[] = []): unknown {
+  if (Array.isArray(value)) return value.map((item) => inline(item, from, seen));
   if (value === null || typeof value !== 'object') return value;
   const object = value as Record<string, unknown>;
   if (typeof object.$ref === 'string') {
-    const [file, pointer = ''] = object.$ref.split('#');
-    const source = file === '' ? from : schemaFile(file!);
+    const [file = '', pointer = ''] = object.$ref.split('#');
+    const source = file === '' ? from : schemaFile(file);
+    const key = `${file === '' ? String(from.$id) : file}#${pointer}`;
+    if (seen.includes(key))
+      throw new Error(`The schema refers to itself at ${object.$ref}: inline it by hand.`);
     let target: unknown = source;
-    for (const part of pointer.split('/').filter(Boolean)) target = (target as Record<string, unknown>)[part];
-    const rest = without(target as Record<string, unknown>, ['$id', '$schema']);
-    const siblings = without(object, ['$ref']);
-    return { ...(inline(rest, source) as Record<string, unknown>), ...(inline(siblings, from) as object) };
+    for (const part of pointer.split('/').filter(Boolean))
+      target = (target as Record<string, unknown>)[part.replaceAll('~1', '/').replaceAll('~0', '~')];
+    if (target === null || typeof target !== 'object')
+      throw new Error(`The schema's ${object.$ref} leads nowhere.`);
+    const resolved = inline(without(target as Record<string, unknown>, ['$id', '$schema']), source, [
+      ...seen,
+      key,
+    ]);
+    const siblings = inline(without(object, ['$ref']), from, seen) as Record<string, unknown>;
+    if (Object.keys(siblings).every((name) => NOTES.has(name)))
+      return { ...(resolved as object), ...siblings };
+    return { allOf: [resolved, siblings] };
   }
-  return Object.fromEntries(Object.entries(object).map(([key, item]) => [key, inline(item, from)]));
+  return Object.fromEntries(Object.entries(object).map(([key, item]) => [key, inline(item, from, seen)]));
 }
 
 export function outputSchemaOf(name: string): Record<string, unknown> {
   const schema = schemaFile(`${name}.schema.json`);
-  return without(inline(schema, schema) as Record<string, unknown>, ['$defs']);
+  const inlined = without(inline(schema, schema) as Record<string, unknown>, ['$defs']);
+  if (JSON.stringify(inlined).includes('"$ref"'))
+    throw new Error(`${name}.schema.json keeps a $ref once inlined.`);
+  return inlined;
 }
 
 function inputSchemaOf(tool: Tool): Record<string, unknown> {
@@ -185,6 +204,9 @@ function problemWith(tool: Tool, given: unknown): string | null {
   const takes = Object.keys(tool.args);
   for (const [name, value] of Object.entries(args)) {
     const arg = tool.args[name];
+    if (typeof value === 'string' && value.includes('\u0000')) return `\`${name}\` holds a NUL character.`;
+    if (typeof value === 'string' && tool.positional?.includes(name) && value.startsWith('-'))
+      return `\`${name}\` can't start with "-".`;
     if (arg === undefined)
       return `\`${tool.name}\` takes no ${name}: it takes ${takes.length > 0 ? takes.join(', ') : 'none'}.`;
     if (arg.kind === 'target' && !(TARGETS as readonly string[]).includes(value as string))
@@ -201,44 +223,100 @@ export interface Runner {
   readonly cli: string;
   readonly cwd: string;
   readonly log: Writable;
+  readonly timeoutMs?: number;
 }
 
 const CLI = fileURLToPath(
   new URL(import.meta.url.endsWith('.ts') ? './cli.ts' : './cli.js', import.meta.url),
 );
+const TIMEOUT_MS = 120_000;
+const running = new Set<ChildProcess>();
 
-function run(runner: Runner, argv: readonly string[]): Promise<{ code: number; out: string }> {
+interface Ran {
+  readonly ended: 'done' | 'timeout' | 'cancelled' | 'failed';
+  readonly code: number | null;
+  readonly out: string;
+  readonly err: string;
+}
+
+function run(runner: Runner, argv: readonly string[], signal?: AbortSignal): Promise<Ran> {
   return new Promise((resolve) => {
-    execFile(
-      process.execPath,
-      [...process.execArgv, runner.cli, ...argv, '--json'],
-      { cwd: runner.cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-      (error, stdout, stderr) => {
-        if (stderr) runner.log.write(stderr);
-        const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 2;
-        resolve({ code, out: stdout });
-      },
-    );
+    try {
+      const child = execFile(
+        process.execPath,
+        [...process.execArgv, runner.cli, ...argv, '--json'],
+        {
+          cwd: runner.cwd,
+          encoding: 'utf8',
+          maxBuffer: 64 * 1024 * 1024,
+          timeout: runner.timeoutMs ?? TIMEOUT_MS,
+          killSignal: 'SIGKILL',
+          ...(signal === undefined ? {} : { signal }),
+        },
+        (error, stdout, stderr) => {
+          running.delete(child);
+          if (stderr) runner.log.write(stderr);
+          if (error === null) return resolve({ ended: 'done', code: 0, out: stdout, err: stderr });
+          const ended = signal?.aborted
+            ? 'cancelled'
+            : error.killed && error.signal === 'SIGKILL'
+              ? 'timeout'
+              : 'done';
+          resolve({
+            ended,
+            code: typeof error.code === 'number' ? error.code : null,
+            out: stdout,
+            err: stderr,
+          });
+        },
+      );
+      running.add(child);
+    } catch (error) {
+      resolve({
+        ended: 'failed',
+        code: null,
+        out: '',
+        err: error instanceof Error ? error.message : String(error),
+      });
+    }
   });
 }
+
+const refusal = (code: string, says: string) => ({
+  content: [{ type: 'text', text: JSON.stringify({ v: 1, ok: false, error: { code, says } }) }],
+  isError: true,
+});
+
+const tail = (said: string) => said.trim().split('\n').slice(-3).join(' ').slice(-400);
 
 export async function callTool(
   name: string,
   given: unknown,
   runner: Runner = { cli: CLI, cwd: process.cwd(), log: process.stderr },
+  signal?: AbortSignal,
 ): Promise<Record<string, unknown> | null> {
   const tool = TOOLS.find((entry) => entry.name === name);
   if (tool === undefined) return null;
   const problem = problemWith(tool, given);
   if (problem !== null) return usage(problem);
-  const { code, out } = await run(runner, tool.argv((given ?? {}) as Record<string, unknown>));
+  const ran = await run(runner, tool.argv((given ?? {}) as Record<string, unknown>), signal);
+  if (ran.ended === 'timeout')
+    return refusal(
+      'timeout',
+      `rolecast ${tool.name} ran past ${(runner.timeoutMs ?? TIMEOUT_MS) / 1000} s, and was stopped.`,
+    );
+  if (ran.ended === 'cancelled') return refusal('cancelled', `rolecast ${tool.name} was cancelled.`);
+  if (ran.ended === 'failed') return refusal('internal', `rolecast ${tool.name} couldn't start: ${ran.err}`);
   let answer: unknown;
   try {
-    answer = JSON.parse(out);
+    answer = JSON.parse(ran.out);
   } catch {
-    return usage(`rolecast ${tool.name} answered with no JSON, and exited ${code}.`);
+    return refusal(
+      'internal',
+      `rolecast ${tool.name} answered with no JSON, and exited ${ran.code ?? 'on a signal'}${ran.err.trim() === '' ? '' : `: ${tail(ran.err)}`}`,
+    );
   }
-  if (code === 0 || code === 1)
+  if (ran.code === 0 || ran.code === 1)
     return {
       content: [{ type: 'text', text: JSON.stringify(answer) }],
       structuredContent: answer,
@@ -254,7 +332,11 @@ interface Message {
   params?: { name?: unknown; arguments?: unknown; protocolVersion?: unknown } | null;
 }
 
-async function reply(message: Message, runner?: Runner): Promise<Record<string, unknown> | null> {
+async function reply(
+  message: Message,
+  runner?: Runner,
+  signal?: AbortSignal,
+): Promise<Record<string, unknown> | null> {
   const id = message.id;
   const answer = (result: unknown) => ({ jsonrpc: '2.0', id, result });
   const fail = (code: number, said: string) => ({
@@ -282,7 +364,15 @@ async function reply(message: Message, runner?: Runner): Promise<Record<string, 
       return answer({ tools: toolList() });
     case 'tools/call': {
       if (typeof params.name !== 'string') return fail(-32602, 'Name the tool to call.');
-      const result = await callTool(params.name, params.arguments, runner);
+      let result: Record<string, unknown> | null;
+      try {
+        result = await callTool(params.name, params.arguments, runner, signal);
+      } catch (error) {
+        return fail(
+          -32603,
+          `rolecast couldn't run ${params.name}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
       return result === null ? fail(-32602, `rolecast has no ${params.name} tool.`) : answer(result);
     }
     default:
@@ -298,7 +388,13 @@ export async function serve(
   const write = output.write.bind(output);
   if (output === process.stdout)
     process.stdout.write = process.stderr.write.bind(process.stderr) as typeof process.stdout.write;
+  const stopAll = () => {
+    for (const child of running) child.kill('SIGKILL');
+  };
+  process.once('exit', stopAll);
   const send = (message: unknown) => write(`${JSON.stringify(message)}\n`);
+  const working = new Map<unknown, AbortController>();
+  const pending = new Set<Promise<void>>();
   for await (const line of createInterface({ input, crlfDelay: Infinity })) {
     if (line.trim() === '') continue;
     let message: unknown;
@@ -312,7 +408,27 @@ export async function serve(
       send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid request' } });
       continue;
     }
-    const response = await reply(message as Message, runner);
-    if (response !== null) send(response);
+    const asked = message as Message & { params?: { requestId?: unknown } | null };
+    if (asked.method === 'notifications/cancelled') {
+      working.get(asked.params?.requestId)?.abort();
+      continue;
+    }
+    const controller = new AbortController();
+    if (asked.id !== undefined) working.set(asked.id, controller);
+    const task = reply(asked, runner, controller.signal)
+      .then((response) => {
+        if (response !== null && !controller.signal.aborted) send(response);
+      })
+      .catch((error: unknown) => {
+        if (asked.id !== undefined)
+          send({ jsonrpc: '2.0', id: asked.id, error: { code: -32603, message: String(error) } });
+      })
+      .finally(() => {
+        working.delete(asked.id);
+        pending.delete(task);
+      });
+    pending.add(task);
   }
+  await Promise.all(pending);
+  process.removeListener('exit', stopAll);
 }

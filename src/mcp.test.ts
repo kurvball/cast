@@ -1,14 +1,37 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { callTool, PROTOCOL_VERSIONS, serve, toolList, type Runner } from './mcp.ts';
+import { schemaValidator } from './schema.ts';
+import { VERSION } from './version.ts';
 
 const EXAMPLES = fileURLToPath(new URL('../examples/', import.meta.url));
 const CLI = fileURLToPath(new URL('./cli.ts', import.meta.url));
 const quiet = new PassThrough();
 const runner: Runner = { cli: CLI, cwd: EXAMPLES, log: quiet };
 const ajv = new Ajv2020({ strict: false, validateFormats: false });
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-mcp-')));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+const SOURCE = fileURLToPath(new URL('./index.ts', import.meta.url));
+const project = (name: string, roles: Record<string, string>) => {
+  const folder = join(scratch, name);
+  mkdirSync(join(folder, 'roles'), { recursive: true });
+  writeFileSync(join(folder, 'cast.config.mjs'), "export default { roles: ['roles/*.ts'] };\n");
+  for (const [file, text] of Object.entries(roles)) writeFileSync(join(folder, 'roles', file), text);
+  return folder;
+};
+const greeter = (extra = '') =>
+  [
+    `import { identity, role, task } from ${JSON.stringify(SOURCE)};`,
+    extra,
+    "export const greeter = role({ id: 'greeter', version: 1, told: [identity('You greet.'), task.run((input: { name: string }) => input.name)], examples: [{ name: 'Ada', input: { name: 'Ada' } }] });",
+    '',
+  ].join('\n');
 
 const tools = toolList() as {
   name: string;
@@ -39,6 +62,7 @@ describe('rolecast mcp: the tools', () => {
     const listed = await callTool('list', {}, runner);
     expect(listed).toMatchObject({ isError: false });
     expect(outputOf('list')(listed!.structuredContent)).toBe(true);
+    expect(schemaValidator('list')(listed!.structuredContent)).toBe(true);
     expect(JSON.parse((listed!.content as { text: string }[])[0]!.text)).toEqual(listed!.structuredContent);
     const rendered = await callTool(
       'render',
@@ -55,6 +79,13 @@ describe('rolecast mcp: the tools', () => {
     const played = await callTool('play', { role: 'developer', script: 'scripts/finishes.json' }, runner);
     expect(played).toMatchObject({ isError: false, structuredContent: { ok: true } });
     expect(outputOf('play')(played!.structuredContent)).toBe(true);
+    for (const [name, answer] of [
+      ['render', rendered],
+      ['check', checked],
+      ['validate', failed],
+      ['play', played],
+    ] as const)
+      expect(schemaValidator(name)(answer!.structuredContent), name).toBe(true);
   });
 
   it('refuses as the command does, with the error object as text and no structured answer', async () => {
@@ -77,7 +108,39 @@ describe('rolecast mcp: the tools', () => {
       expect(refused, says).toMatchObject({ isError: true });
       expect((refused!.content as { text: string }[])[0]!.text, says).toContain(says);
     }
+    expect(schemaValidator('error')(JSON.parse((missing!.content as { text: string }[])[0]!.text))).toBe(
+      true,
+    );
     expect(await callTool('nothing', {}, runner)).toBeNull();
+    const dashed = await callTool('render', { role: '--json', target: 'fake' }, runner);
+    expect((dashed!.content as { text: string }[])[0]!.text).toContain("can't start with");
+    const helped = await callTool('render', { role: 'developer', target: 'fake', example: '-h' }, runner);
+    expect(JSON.parse((helped!.content as { text: string }[])[0]!.text)).toMatchObject({
+      error: { says: expect.stringContaining('has no example "-h"') },
+    });
+    const nul = await callTool('render', { role: 'a\u0000b', target: 'fake' }, runner);
+    expect((nul!.content as { text: string }[])[0]!.text).toContain('NUL');
+  });
+
+  it('writes the lock with lock, and keeps the answer whole when a role prints as it loads', async () => {
+    const copy = project('lockable', { 'greeter.ts': greeter() });
+    const locked = await callTool('check', { lock: true }, { ...runner, cwd: copy });
+    expect(locked).toMatchObject({ isError: false, structuredContent: { ok: true, lock: 'cast.lock.json' } });
+    expect(existsSync(join(copy, 'cast.lock.json'))).toBe(true);
+    const loud = project('loud', { 'greeter.ts': greeter("console.log('hello from a role');") });
+    const listed = await callTool('list', {}, { ...runner, cwd: loud });
+    expect(listed).toMatchObject({ isError: false, structuredContent: { roles: [{ id: 'greeter' }] } });
+  });
+
+  it('stops a call that runs too long, and answers others meanwhile', async () => {
+    const stuck = project('stuck', {
+      'greeter.ts': greeter('await new Promise(() => { setInterval(() => {}, 1000); });'),
+    });
+    const slow = { ...runner, cwd: stuck, timeoutMs: 1500 };
+    const timed = await callTool('list', {}, slow);
+    expect(JSON.parse((timed!.content as { text: string }[])[0]!.text)).toMatchObject({
+      error: { code: 'timeout' },
+    });
   });
 });
 
@@ -105,15 +168,17 @@ describe('rolecast mcp: the protocol', () => {
       { jsonrpc: '2.0', id: 3, method: 'ping' },
       { jsonrpc: '2.0', id: 4, method: 'tools/list' },
     );
-    expect(said.map((message) => message.id)).toEqual([1, 2, 3, 4]);
-    expect(said[0]!.result).toMatchObject({
+    const byId = (id: number) => said.find((message) => message.id === id)!;
+    expect(said.map((message) => message.id).sort()).toEqual([1, 2, 3, 4]);
+    expect(byId(1).result).toMatchObject({
       protocolVersion: '2025-06-18',
       serverInfo: { name: 'rolecast' },
       capabilities: { tools: { listChanged: false } },
     });
-    expect(said[1]!.result!.protocolVersion).toBe(PROTOCOL_VERSIONS[0]);
-    expect(said[2]!.result).toEqual({});
-    expect((said[3]!.result!.tools as unknown[]).length).toBe(5);
+    expect((byId(1).result!.serverInfo as { version: string }).version).toBe(VERSION);
+    expect(byId(2).result!.protocolVersion).toBe(PROTOCOL_VERSIONS[0]);
+    expect(byId(3).result).toEqual({});
+    expect((byId(4).result!.tools as unknown[]).length).toBe(5);
   });
 
   it('answers each tool called over the protocol, each answer meeting its command’s schema', async () => {
@@ -140,6 +205,57 @@ describe('rolecast mcp: the protocol', () => {
     }
   });
 
+  it('answers a ping while a call runs, and drops a call it is told to cancel', async () => {
+    const stuck = project('stuck-protocol', {
+      'greeter.ts': greeter('await new Promise(() => { setInterval(() => {}, 1000); });'),
+    });
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const lines: { id: unknown; result?: Record<string, unknown> }[] = [];
+    output.on('data', (chunk: Buffer) => {
+      for (const line of chunk.toString('utf8').split('\n').filter(Boolean))
+        lines.push(JSON.parse(line) as never);
+    });
+    const served = serve(input, output, { ...runner, cwd: stuck, timeoutMs: 20_000 });
+    input.write(
+      `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list', arguments: {} } })}\n`,
+    );
+    input.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' })}\n`);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(lines.map((line) => line.id)).toEqual([2]);
+    input.write(
+      `${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } })}\n`,
+    );
+    input.end();
+    await served;
+    expect(lines.map((line) => line.id)).toEqual([2]);
+  });
+
+  it('writes nothing but the protocol on stdout, as a process, even when a role prints as it loads', () => {
+    const loud = project('loud-process', { 'greeter.ts': greeter("console.log('hello from a role');") });
+    const served = spawnSync(process.execPath, [CLI, 'mcp'], {
+      cwd: loud,
+      encoding: 'utf8',
+      input: [
+        { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } },
+        { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list', arguments: {} } },
+      ]
+        .map((message) => JSON.stringify(message))
+        .join('\n'),
+    });
+    const lines = served.stdout.split('\n').filter(Boolean);
+    expect(lines).toHaveLength(2);
+    const answers = lines.map(
+      (line) => JSON.parse(line) as { jsonrpc: string; id: number; result: Record<string, unknown> },
+    );
+    expect(answers.every((answer) => answer.jsonrpc === '2.0')).toBe(true);
+    expect(answers[1]!.result).toMatchObject({
+      isError: false,
+      structuredContent: { roles: [{ id: 'greeter' }] },
+    });
+    expect(served.stderr).toContain('hello from a role');
+  });
+
   it('answers a call, and refuses what JSON-RPC refuses', async () => {
     const said = await talk(
       { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list', arguments: {} } },
@@ -148,7 +264,14 @@ describe('rolecast mcp: the protocol', () => {
       'not json',
       '[1, 2]',
     );
-    expect(said[0]!.result).toMatchObject({ isError: false });
-    expect(said.slice(1).map((message) => message.error!.code)).toEqual([-32602, -32601, -32700, -32600]);
+    expect(said.find((message) => message.id === 1)!.result).toMatchObject({ isError: false });
+    expect(said.find((message) => message.id === 2)!.error!.code).toBe(-32602);
+    expect(said.find((message) => message.id === 3)!.error!.code).toBe(-32601);
+    expect(
+      said
+        .filter((message) => message.id === null)
+        .map((message) => message.error!.code)
+        .sort(),
+    ).toEqual([-32700, -32600].sort());
   });
 });
