@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kurvball.github.io/cast/schema/v1/input.schema.json",
+  "title": "The file rolecast render --input reads",
+  "description": "The role's input, and the render options per target.",
+  "type": "object",
+  "required": ["v", "input"],
+  "additionalProperties": false,
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "input": {
+      "description": "What the role's functions receive."
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messages": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "effort": {
+              "type": "string"
+            },
+            "maxTokens": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "thinking": {
+              "description": "\"adaptive\", or the object the API takes.",
+              "anyOf": [
+                {
+                  "const": "adaptive"
+                },
+                {
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

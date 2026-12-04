@@ -1,13 +1,26 @@
 ---
 title: Who uses it
-description: The consumers Cast is being built against, and the example roles its repository will hold.
+description: The example roles in Cast's repository, and the consumers Cast is built against.
 ---
 
-Cast is being built against two consumers, and each proof must match what that consumer sends today, byte for byte:
+## The idea summarizer
 
-- [Kurvball](https://www.kurvball.ca), where a team agrees on what to build: from 0.2.0, Cast renders the Messages API
-  request behind Kurvball's idea pre-fill, which drafts a title and a description for a new idea.
+`examples/roles/idea-summary.ts` turns a rough idea into a title and a summary, for the Messages API. From the
+repository's `examples/` folder, after `pnpm build`:
+
+```sh
+node ../dist/cli.js list
+node ../dist/cli.js render idea-summary --target messages --example 'feedback from a page'
+node ../dist/cli.js render idea-summary --target messages --input inputs/sonnet.json --json
+node ../dist/cli.js validate idea-summary answers/bad.json
+```
+
+The last exits 1 and says which field is missing.
+
+## The consumers
+
+- [Kurvball](https://www.kurvball.ca), where a team agrees on what to build. From 0.2.0, Cast renders the Messages API
+  request behind Kurvball's idea pre-fill byte for byte: the same request, and the same body, for every idea its proof
+  tries.
 - A private harness that runs Claude Code agents: from 0.3.0, Cast renders the first message of each of its briefs, and
   the arguments it starts Claude Code with.
-
-The repository's `examples/` folder will hold example roles in neutral words, one for each target, from 0.2.0.

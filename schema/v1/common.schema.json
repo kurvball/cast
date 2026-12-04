@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kurvball.github.io/cast/schema/v1/common.schema.json",
+  "title": "Cast v1: shared definitions",
+  "description": "Definitions the other schemas share.",
+  "$defs": {
+    "v": {
+      "description": "The contract's version. A shape that changes is a new folder, schema/v2/.",
+      "const": 1
+    },
+    "hash": { "description": "A SHA-256, lowercase hex.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "roleRef": {
+      "description": "Which role, at which version, with which hash.",
+      "type": "object",
+      "required": ["id", "version", "hash"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$" },
+        "version": { "type": "integer", "minimum": 1 },
+        "hash": { "$ref": "#/$defs/hash" }
+      }
+    },
+    "part": { "enum": ["identity", "protocol", "rules", "knowledge", "task"] },
+    "stability": { "enum": ["fixed", "project", "run"] },
+    "sectionRef": {
+      "description": "One section a rendering holds: its name, part, stability and the hash of its text.",
+      "type": "object",
+      "required": ["name", "part", "stability", "hash"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "part": { "$ref": "#/$defs/part" },
+        "stability": { "$ref": "#/$defs/stability" },
+        "hash": { "$ref": "#/$defs/hash" }
+      }
+    }
+  }
+}

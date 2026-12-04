@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "roles": [
+    {
+      "id": "idea-summary",
+      "version": 1,
+      "hash": "bbe13ff1b6436b68d1fa885bdb78e5e15dc24cf9ecb8bbb1248db7c59a91f94c",
+      "file": "roles/idea-summary.ts",
+      "lock": "new",
+      "parts": ["identity", "protocol", "rules", "task"],
+      "tools": [],
+      "contract": "schema",
+      "examples": ["a short idea", "feedback from a page"]
+    }
+  ]
+}

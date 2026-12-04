@@ -1,0 +1,5 @@
+{
+  "v": 1,
+  "ok": false,
+  "error": { "code": "no_role", "says": "No role has the id \"nobody\". The roles here: idea-summary." }
+}

@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "ok": false,
+  "role": {
+    "id": "idea-summary",
+    "version": 1,
+    "hash": "bbe13ff1b6436b68d1fa885bdb78e5e15dc24cf9ecb8bbb1248db7c59a91f94c"
+  },
+  "failures": [
+    { "code": "schema", "says": "the answer must have required property 'summary'", "pointer": "" }
+  ]
+}

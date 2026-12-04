@@ -1,0 +1,462 @@
+import { CastError } from './errors.ts';
+import { canonical, hashOf, isObject, type JsonObject, type JsonValue } from './json.ts';
+
+export const PARTS = ['identity', 'protocol', 'rules', 'knowledge', 'task'] as const;
+export const STABILITIES = ['fixed', 'project', 'run'] as const;
+
+export type Part = (typeof PARTS)[number];
+export type Stability = (typeof STABILITIES)[number];
+export type Write<I> = (input: I) => string | null | undefined;
+
+export interface SectionOptions {
+  name?: string;
+  outside?: boolean;
+  outsideIsData?: boolean;
+}
+
+export interface Section<I> {
+  readonly kind: 'section';
+  readonly part: Part;
+  readonly stability: Stability;
+  readonly name: string | null;
+  readonly text: string | null;
+  readonly write: Write<I> | null;
+  readonly outside: boolean;
+  readonly outsideIsData: boolean;
+}
+
+export interface Group<I> {
+  readonly kind: 'group';
+  readonly join: string;
+  readonly told: readonly Told<I>[];
+}
+
+export type Told<I> = Section<I> | Group<I>;
+
+export interface Tool {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: JsonObject;
+  readonly strict?: boolean;
+}
+
+export type Contract =
+  | { readonly schema: JsonObject; readonly providerSchema?: JsonObject; readonly mode?: 'format' | 'prompt' }
+  | { readonly endsWith: string }
+  | { readonly none: true };
+
+export interface Defaults {
+  readonly model?: string;
+  readonly effort?: string;
+  readonly thinking?: 'adaptive' | JsonObject;
+  readonly maxTokens?: number;
+}
+
+export interface ClaudeCodeNative {
+  readonly settingSources?: string;
+  readonly permissionMode?: string;
+  readonly allowedTools?: readonly string[];
+  readonly disallowedTools?: readonly string[];
+}
+
+export interface Native {
+  readonly 'claude-code'?: ClaudeCodeNative;
+  readonly messages?: JsonObject;
+}
+
+export interface Example<I> {
+  readonly name: string;
+  readonly input: I;
+}
+
+export interface RoleSpec<I> {
+  id: string;
+  version: number;
+  told: readonly Told<I>[];
+  join?: string;
+  end?: string;
+  tools?: readonly Tool[];
+  toolServer?: string;
+  contract?: Contract;
+  defaults?: Defaults;
+  native?: Native;
+  examples?: readonly Example<I>[];
+}
+
+export interface Role<I = never> {
+  readonly kind: 'role';
+  readonly id: string;
+  readonly version: number;
+  readonly told: readonly Told<I>[];
+  readonly join: string;
+  readonly end: string;
+  readonly tools: readonly Tool[];
+  readonly toolServer: string | null;
+  readonly contract: Contract;
+  readonly defaults: Defaults;
+  readonly native: Native;
+  readonly examples: readonly Example<I>[];
+  readonly hash: string;
+}
+
+export interface Written {
+  readonly name: string;
+  readonly part: Part;
+  readonly stability: Stability;
+  readonly text: string;
+  readonly hash: string;
+  readonly outside: boolean;
+}
+
+interface Item {
+  readonly text: string | null;
+  readonly stabilities: ReadonlySet<Stability>;
+}
+
+const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
+
+function section<I>(
+  part: Part,
+  stability: Stability,
+  text: string | null,
+  write: Write<I> | null,
+  options: SectionOptions = {},
+): Section<I> {
+  return Object.freeze({
+    kind: 'section',
+    part,
+    stability,
+    name: options.name ?? null,
+    text,
+    write,
+    outside: options.outside === true,
+    outsideIsData: options.outsideIsData === true,
+  });
+}
+
+function partOf(part: Part) {
+  const fixed = (text: string, options?: SectionOptions): Section<unknown> => {
+    if (typeof text !== 'string') {
+      throw new CastError(
+        'role',
+        `A fixed ${part} section takes text; use ${part}.project(fn) or ${part}.run(fn) for a function.`,
+      );
+    }
+    return section<unknown>(part, 'fixed', text, null, options);
+  };
+  const changing =
+    (stability: 'project' | 'run') =>
+    <I>(write: Write<I>, options?: SectionOptions): Section<I> => {
+      if (typeof write !== 'function') {
+        throw new CastError(
+          'role',
+          `${part}.${stability}() takes a function of the role's input; give fixed text to ${part}() instead.`,
+        );
+      }
+      return section(part, stability, null, write, options);
+    };
+  return Object.assign(fixed, { project: changing('project'), run: changing('run') });
+}
+
+export const identity = partOf('identity');
+export const protocol = partOf('protocol');
+export const rules = partOf('rules');
+export const knowledge = partOf('knowledge');
+export const task = partOf('task');
+
+export function group<I>(join: string, told: readonly Told<I>[]): Group<I> {
+  if (typeof join !== 'string')
+    throw new CastError('role', 'group(join, sections) takes the text between its sections first.');
+  return Object.freeze({ kind: 'group', join, told: Object.freeze([...told]) });
+}
+
+export const tool = (definition: Tool): Tool => Object.freeze({ ...definition });
+
+export function sectionsOf<I>(told: readonly Told<I>[]): Section<I>[] {
+  return told.flatMap((item) => (item.kind === 'group' ? sectionsOf(item.told) : [item]));
+}
+
+const AUTO_NAME = /^(identity|protocol|rules|knowledge|task)\.\d+$/;
+
+export function sectionNames<I>(told: readonly Told<I>[]): string[] {
+  const counts = new Map<Part, number>();
+  return sectionsOf(told).map((item) => {
+    const n = (counts.get(item.part) ?? 0) + 1;
+    counts.set(item.part, n);
+    return item.name ?? `${item.part}.${n}`;
+  });
+}
+
+function textOf<I>(item: Section<I>, input: I, roleId: string, name: string): string | null {
+  if (item.stability === 'fixed') return item.text;
+  let written: unknown;
+  try {
+    written = item.write!(input);
+  } catch (error) {
+    const said = error instanceof Error ? error.message : String(error);
+    throw new CastError('write', `Role ${roleId}: the section "${name}" failed to write its text: ${said}`);
+  }
+  if (written === null || written === undefined) return null;
+  if (typeof written !== 'string') {
+    throw new CastError(
+      'write',
+      `Role ${roleId}: the section "${name}" returned ${typeof written}, not text or null.`,
+    );
+  }
+  return written;
+}
+
+export interface Writing {
+  readonly sections: readonly Written[];
+  readonly items: readonly Item[];
+}
+
+export function writeTold<I>(played: Role<I>, input: I): Writing {
+  const names = sectionNames(played.told);
+  const sections: Written[] = [];
+  let at = 0;
+  const walk = (item: Told<I>): Item => {
+    if (item.kind === 'section') {
+      const name = names[at]!;
+      at += 1;
+      const text = textOf(item, input, played.id, name);
+      if (text !== null) {
+        sections.push({
+          name,
+          part: item.part,
+          stability: item.stability,
+          text,
+          hash: hashOf(text),
+          outside: item.outside,
+        });
+      }
+      return { text, stabilities: new Set([item.stability]) };
+    }
+    const children = item.told.map(walk);
+    const texts = children.map((child) => child.text).filter((text): text is string => text !== null);
+    return {
+      text: texts.length === 0 ? null : texts.join(item.join),
+      stabilities: new Set(children.flatMap((child) => [...child.stabilities])),
+    };
+  };
+  const items = played.told.map(walk);
+  return { sections, items };
+}
+
+export const joined = (texts: readonly (string | null)[], join: string): string =>
+  texts.filter((text): text is string => text !== null).join(join);
+
+function refuse(id: string, says: string): never {
+  throw new CastError('role', `Role ${id}: ${says}`);
+}
+
+function checkTold(id: string, told: readonly unknown[], where: string): void {
+  told.forEach((item, i) => {
+    if (!isObject(item) || (item.kind !== 'section' && item.kind !== 'group')) {
+      refuse(
+        id,
+        `${where}[${i}] isn't a section or a group: make it with identity(), protocol(), rules(), knowledge(), task() or group().`,
+      );
+    }
+    if (item.kind === 'group') checkTold(id, item.told as unknown[], `${where}[${i}].told`);
+  });
+}
+
+const SPEC_KEYS = [
+  'id',
+  'version',
+  'told',
+  'join',
+  'end',
+  'tools',
+  'toolServer',
+  'contract',
+  'defaults',
+  'native',
+  'examples',
+];
+const TOOL_KEYS = ['name', 'description', 'inputSchema', 'strict'];
+
+function checkSpec<I>(spec: RoleSpec<I>): void {
+  const id = typeof spec.id === 'string' ? spec.id : String(spec.id);
+  for (const key of Object.keys(spec)) {
+    if (!SPEC_KEYS.includes(key)) refuse(id, `a role has no \`${key}\`: ${SPEC_KEYS.join(', ')}.`);
+  }
+  for (const [what, value] of [
+    ['tools', spec.tools],
+    ['contract', spec.contract],
+    ['defaults', spec.defaults],
+    ['native options', spec.native],
+  ] as const) {
+    if (value === undefined) continue;
+    try {
+      canonical(value);
+    } catch (error) {
+      refuse(id, `its ${what} hold something that isn't JSON: ${(error as Error).message}`);
+    }
+  }
+  if (!ID.test(id)) refuse(id, 'its id must be lowercase words joined by hyphens, such as "idea-summary".');
+  if (!Number.isInteger(spec.version) || spec.version < 1)
+    refuse(id, 'its version must be a whole number, 1 or more.');
+  if (!Array.isArray(spec.told) || spec.told.length === 0)
+    refuse(id, 'it tells the agent nothing: give `told` at least one section.');
+  checkTold(id, spec.told, 'told');
+  for (const key of ['join', 'end'] as const) {
+    if (spec[key] !== undefined && typeof spec[key] !== 'string') refuse(id, `its \`${key}\` must be text.`);
+  }
+  const seenNames = new Set<string>();
+  for (const item of sectionsOf(spec.told)) {
+    if (item.name === null) continue;
+    if (AUTO_NAME.test(item.name))
+      refuse(id, `the section name "${item.name}" looks like a name Cast gives; choose another.`);
+    if (seenNames.has(item.name)) refuse(id, `two sections are named "${item.name}".`);
+    seenNames.add(item.name);
+  }
+  const tools = spec.tools ?? [];
+  const seenTools = new Set<string>();
+  for (const declared of tools) {
+    if (!isObject(declared) || typeof declared.name !== 'string')
+      refuse(id, 'each tool needs a name: make it with tool({name, description, inputSchema}).');
+    if (!TOOL_NAME.test(declared.name))
+      refuse(
+        id,
+        `the tool name "${declared.name}" isn't one an engine takes (letters, digits, _ and -, at most 64).`,
+      );
+    if (seenTools.has(declared.name)) refuse(id, `the tool "${declared.name}" is declared twice.`);
+    for (const key of Object.keys(declared)) {
+      if (!TOOL_KEYS.includes(key))
+        refuse(id, `the tool "${declared.name}" has no \`${key}\`: ${TOOL_KEYS.join(', ')}.`);
+    }
+    if (declared.strict !== undefined && typeof declared.strict !== 'boolean')
+      refuse(id, `the tool "${declared.name}" has strict true or false.`);
+    if (typeof declared.description !== 'string' || !isObject(declared.inputSchema)) {
+      refuse(id, `the tool "${declared.name}" needs a description and an input schema.`);
+    }
+    seenTools.add(declared.name);
+  }
+  const contract = spec.contract as unknown;
+  if (contract !== undefined) {
+    const kinds = isObject(contract) ? ['schema', 'endsWith', 'none'].filter((key) => key in contract) : [];
+    if (kinds.length !== 1 || !isObject(contract))
+      refuse(id, 'its contract is one of {schema}, {endsWith: "<tool>"} or {none: true}.');
+    if ('schema' in contract && !isObject(contract.schema))
+      refuse(id, 'its contract schema must be a JSON Schema object.');
+    if ('providerSchema' in contract && !isObject(contract.providerSchema))
+      refuse(id, 'its providerSchema must be a JSON Schema object.');
+    if ('mode' in contract && contract.mode !== 'format' && contract.mode !== 'prompt')
+      refuse(id, 'its contract mode is "format" or "prompt".');
+    if ('endsWith' in contract && typeof contract.endsWith !== 'string')
+      refuse(id, "its contract ends with a tool: give the tool's name.");
+  }
+  const defaults = (spec.defaults ?? {}) as Record<string, unknown>;
+  if (!isObject(defaults)) refuse(id, 'its defaults must be an object.');
+  for (const key of ['model', 'effort'] as const) {
+    if (defaults[key] !== undefined && (typeof defaults[key] !== 'string' || defaults[key] === ''))
+      refuse(id, `its default ${key} must be text.`);
+  }
+  if (
+    defaults.maxTokens !== undefined &&
+    (!Number.isInteger(defaults.maxTokens) || (defaults.maxTokens as number) < 1)
+  ) {
+    refuse(id, 'its default maxTokens must be a whole number, 1 or more.');
+  }
+  if (defaults.thinking !== undefined && defaults.thinking !== 'adaptive' && !isObject(defaults.thinking)) {
+    refuse(
+      id,
+      'its default thinking is "adaptive", or the object the API takes, such as {type: "adaptive", display: "summarized"}.',
+    );
+  }
+  for (const key of Object.keys(defaults)) {
+    if (!['model', 'effort', 'thinking', 'maxTokens'].includes(key))
+      refuse(id, `its defaults have no \`${key}\`: model, effort, thinking, maxTokens.`);
+  }
+  if (
+    spec.native !== undefined &&
+    (!isObject(spec.native) || Object.values(spec.native).some((value) => !isObject(value)))
+  ) {
+    refuse(id, 'its native options are an object per target, such as {messages: {inference_geo: "us"}}.');
+  }
+  const seenExamples = new Set<string>();
+  for (const example of spec.examples ?? []) {
+    if (!isObject(example) || typeof example.name !== 'string') refuse(id, 'each example is {name, input}.');
+    if (seenExamples.has(example.name)) refuse(id, `two examples are named "${example.name}".`);
+    seenExamples.add(example.name);
+    try {
+      canonical(example.input);
+    } catch (error) {
+      refuse(id, `the example "${example.name}" has an input that isn't JSON: ${(error as Error).message}`);
+    }
+  }
+  if (spec.toolServer !== undefined && !TOOL_NAME.test(spec.toolServer))
+    refuse(id, `the tool server "${spec.toolServer}" isn't a valid MCP server name.`);
+}
+
+function frozen<T>(value: T): T {
+  const copy = structuredClone(value);
+  const freeze = (node: unknown): void => {
+    if (typeof node !== 'object' || node === null || Object.isFrozen(node)) return;
+    Object.freeze(node);
+    for (const child of Object.values(node)) freeze(child);
+  };
+  freeze(copy);
+  return copy;
+}
+
+function definitionOf<I>(told: readonly Told<I>[], names: readonly string[]): JsonValue[] {
+  let at = 0;
+  const walk = (items: readonly Told<I>[]): JsonValue[] =>
+    items.map((item): JsonValue => {
+      if (item.kind === 'group') return { group: walk(item.told), join: item.join };
+      const name = names[at]!;
+      at += 1;
+      return {
+        name,
+        outside: item.outside,
+        outsideIsData: item.outsideIsData,
+        part: item.part,
+        stability: item.stability,
+        text: item.text,
+      };
+    });
+  return walk(told);
+}
+
+export function role<I>(spec: RoleSpec<I>): Role<I> {
+  checkSpec(spec);
+  const base = {
+    kind: 'role' as const,
+    id: spec.id,
+    version: spec.version,
+    told: Object.freeze([...spec.told]),
+    join: spec.join ?? '\n\n',
+    end: spec.end ?? '',
+    tools: frozen([...(spec.tools ?? [])]),
+    toolServer: spec.toolServer ?? null,
+    contract: frozen(spec.contract ?? ({ none: true } as Contract)),
+    defaults: frozen(spec.defaults ?? {}),
+    native: frozen(spec.native ?? {}),
+    examples: Object.freeze([...(spec.examples ?? [])]),
+    hash: '',
+  };
+  const names = sectionNames(base.told);
+  const examples = base.examples.map((example) => ({
+    input: example.input as JsonValue,
+    name: example.name,
+    sections: writeTold(base, example.input).sections.map(({ name, text }) => ({ name, text })),
+  }));
+  const hash = hashOf({
+    as: JSON.stringify([base.tools, base.contract, base.defaults, base.native]),
+    end: base.end,
+    examples,
+    id: base.id,
+    join: base.join,
+    told: definitionOf(base.told, names),
+    toolServer: base.toolServer,
+    version: base.version,
+  });
+  return Object.freeze({ ...base, hash });
+}
+
+export const isRole = (value: unknown): value is Role<unknown> =>
+  isObject(value) && value.kind === 'role' && typeof value.id === 'string' && typeof value.hash === 'string';

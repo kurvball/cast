@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kurvball.github.io/cast/schema/v1/validate.schema.json",
+  "title": "rolecast validate --json",
+  "description": "Whether an answer, or a final tool call, meets the role's contract. It exits 1 when it doesn't.",
+  "type": "object",
+  "required": ["v", "ok", "role", "failures"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "role": {
+      "$ref": "common.schema.json#/$defs/roleRef"
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "says"],
+        "properties": {
+          "code": {
+            "description": "A stable word for the failure: no_answer, not_json, schema, wrong_tool, unknown_tool; later versions may add more.",
+            "type": "string",
+            "pattern": "^[a-z][a-z_]*$"
+          },
+          "says": {
+            "description": "What failed, in plain words.",
+            "type": "string"
+          },
+          "pointer": {
+            "description": "The JSON pointer of the value that failed, for schema.",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
