@@ -8,6 +8,7 @@ import { checkRoles } from './check.ts';
 import { announcementsAt, changesOf, toldAt, toldOf } from './gate.ts';
 import { gateAnswer } from './gate-answer.ts';
 import { play, readScript } from './fake.ts';
+import { importRole } from './import.ts';
 import { lockStateOf, readLock, writeLock } from './lock.ts';
 import { render, TARGETS, type RenderOptions, type Target } from './render.ts';
 import type { Role } from './role.ts';
@@ -180,6 +181,41 @@ async function gateCommand(project: Project, since: string | undefined, announce
   return { code: answer.ok ? 0 : 1, out: json(answer), err: '' };
 }
 
+async function importCommand(
+  cwd: string,
+  positional: readonly string[],
+  values: ReadonlyMap<string, string>,
+  asJson: boolean,
+): Promise<Said> {
+  const [id, ...files] = positional;
+  const imported = await importRole(
+    cwd,
+    id,
+    files,
+    values.get('out'),
+    values.get('from') ?? '@kurvball/cast',
+  );
+  const code = imported.ok ? 0 : 1;
+  if (asJson) return { code, out: json(imported), err: '' };
+  const kinds = `${imported.sections.fixed} fixed ${imported.sections.fixed === 1 ? 'section' : 'sections'} and ${imported.sections.run} per-run ${imported.sections.run === 1 ? 'section' : 'sections'}`;
+  const lines = [`Wrote ${imported.file}: the role ${imported.role.id}, version 1, ${kinds}.`];
+  const missed = imported.examples.filter((example) => !example.same);
+  lines.push(
+    missed.length === 0
+      ? `It tells its agent each capture byte for byte: ${imported.examples.map((example) => `${example.name} (${example.bytes} bytes)`).join(', ')}.`
+      : `It doesn't tell its agent ${missed.map((example) => example.name).join(', ')} byte for byte, which is a bug in Cast: please report it with the captures.`,
+  );
+  if (!imported.inConfig)
+    lines.push(`The config's roles don't include ${imported.file}: add it to \`roles\`, or move the file.`);
+  if (imported.sections.run > 0)
+    lines.push(
+      'Next: give its inputs real names, build each per-run section from your data instead of its text, and run rolecast check.',
+    );
+  return code === 0
+    ? { code, out: `${lines.join('\n')}\n`, err: '' }
+    : { code, out: '', err: `${lines.join('\n')}\n` };
+}
+
 async function checkCommand(project: Project, writeTheLock: boolean, asJson: boolean): Promise<Said> {
   const lock = readLock(project.lockFile);
   const result = checkRoles(
@@ -313,6 +349,10 @@ export async function command(args: readonly string[], context: Context): Promis
       if (parsed.values.has('since') || parsed.values.has('announce-from'))
         throw new CastError('usage', '`--since` and `--announce-from` go with `--gate`.');
       return await checkCommand(await loadProject(context.cwd), parsed.flags.has('lock'), asJson);
+    }
+    if (name === 'import') {
+      const parsed = parseArgs(rest, ['out', 'from'], ['json']);
+      return await importCommand(context.cwd, parsed.positional, parsed.values, asJson);
     }
     if (name === 'play') {
       const parsed = parseArgs(rest, ['script', 'input', 'example'], ['json']);

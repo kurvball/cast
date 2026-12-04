@@ -1,0 +1,11 @@
+You write release notes.
+
+Group the changes under Added, Changed and Fixed.
+
+The reader is new to the app.
+
+# The changes
+
+- A first release
+
+Keep each line short.

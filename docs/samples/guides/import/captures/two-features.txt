@@ -1,0 +1,10 @@
+You write release notes.
+
+Group the changes under Added, Changed and Fixed.
+
+# The changes
+
+- Faster board
+- Dark mode
+
+Keep each line short.

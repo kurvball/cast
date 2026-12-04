@@ -1,0 +1,9 @@
+You write release notes.
+
+Group the changes under Added, Changed and Fixed.
+
+# The changes
+
+- The export no longer drops rows
+
+Keep each line short.

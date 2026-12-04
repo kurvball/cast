@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cast.kurvball.ca/schema/v1/import.schema.json",
+  "title": "rolecast import --json",
+  "description": "The role written from the captures, and whether it tells its agent each capture byte for byte. It exits 1 when it doesn't.",
+  "x-added-in": "unreleased",
+  "type": "object",
+  "required": ["v", "ok", "role", "file", "inConfig", "sections", "examples"],
+  "properties": {
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "ok": {
+      "description": "True when the role tells every capture byte for byte.",
+      "type": "boolean"
+    },
+    "role": {
+      "$ref": "common.schema.json#/$defs/roleRef"
+    },
+    "file": {
+      "description": "The role's module, relative to the folder of cast.config, with / between folders.",
+      "type": "string"
+    },
+    "inConfig": {
+      "description": "Whether the config's roles include the file, so the other commands see the role.",
+      "type": "boolean"
+    },
+    "sections": {
+      "type": "object",
+      "required": ["fixed", "run"],
+      "properties": {
+        "fixed": {
+          "description": "The fixed sections: paragraphs every capture holds, in the same order.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "run": {
+          "description": "The per-run sections: what lies between those paragraphs in at least one capture.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "examples": {
+      "description": "One per capture, in the order given. A role with no per-run section has no examples, and each capture is checked against its one text.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "capture", "bytes", "same"],
+        "properties": {
+          "name": {
+            "description": "The capture's file name without its extension, which names its example.",
+            "type": "string"
+          },
+          "capture": {
+            "description": "The capture file, as given.",
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "same": {
+            "description": "True when the role tells this capture byte for byte.",
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

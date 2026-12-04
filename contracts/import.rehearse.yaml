@@ -1,0 +1,7 @@
+name: A role imported from captures, as rolecast import --json prints it
+describe: What an agent reads after writing a first role from what agents were told. A field that changes here changes for every reader of import.schema.json.
+covers: ['src/command.ts', 'src/import.ts', 'src/config.ts', 'src/role.ts']
+run: node contracts/import-project.mjs {{output}}/project && cd {{output}}/project && node {{checkout}}/src/cli.ts import release-notes captures/first-release.txt captures/one-fix.txt captures/two-features.txt --json > {{output}}/import.json && test -s {{output}}/import.json
+output:
+  file: import.json
+  layout: json
