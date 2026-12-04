@@ -51,6 +51,9 @@ pnpm install
 
 All seven pass before a pull request is merged. CI runs them on Node 22 and 24, and the contracts once, on Node 24.
 
+To run Cast from source, without a build: `node src/cli.ts help`. `pnpm install` also points Git at `scripts/hooks`,
+whose `commit-msg` hook checks each commit message for reserved names before the commit exists.
+
 ### The JSON contracts
 
 Other tools, agents and CI jobs read what `rolecast` prints with `--json`. Each file in `contracts/` is a
@@ -82,9 +85,6 @@ scenario's `run`.
 
 On a branch for an older line, compare with that line's base instead:
 `pnpm exec rehearse compare --base "$(git merge-base HEAD origin/release/1.x)" --announce-from changesets 'contracts/**'`.
-
-To run Cast from source, without a build: `node src/cli.ts help`. `pnpm install` also points Git at `scripts/hooks`,
-whose `commit-msg` hook checks each commit message for reserved names before the commit exists.
 
 ## House rules
 
