@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "input": { "question": "Why is the sky blue?" },
+  "options": {
+    "claude-code": {
+      "systemPrompt": "append",
+      "launch": {
+        "settings": "/srv/session/settings.json",
+        "toolServerConfig": "/srv/session/desk.mcp.json",
+        "mcpConfig": ["/srv/session/servers.mcp.json"],
+        "addDirs": ["/srv/shared"]
+      }
+    },
+    "agent-sdk": {
+      "systemPrompt": "append",
+      "launch": {
+        "settings": "/srv/session/settings.json",
+        "toolServer": { "type": "stdio", "command": "desk-server" },
+        "mcpServers": { "search": { "type": "http", "url": "https://search.example.com/mcp" } },
+        "additionalDirectories": ["/srv/shared"]
+      }
+    },
+    "messages": { "thinking": "adaptive" },
+    "fake": { "model": "claude-haiku-5-5" }
+  }
+}

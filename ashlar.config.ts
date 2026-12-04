@@ -1,5 +1,5 @@
 import { defineConfig } from '@kurvball/ashlar';
 
 export default defineConfig({
-  include: ['src', 'scripts', 'test', 'examples', 'docs/scripts', 'docs/samples'],
+  include: ['src', 'scripts', 'test', 'examples', 'contracts', 'docs/scripts', 'docs/samples'],
 });

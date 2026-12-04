@@ -1,0 +1,9 @@
+name: The gate answer, as rolecast check --gate prints it
+describe: What a pull request report reads, on a change with an announced role, an unannounced one, and changeset lines Cast can't place. A field that changes here changes for every reader of the gate answer.
+covers: ['src/command.ts', 'src/gate.ts', 'src/gate-answer.ts', 'src/announce.ts', 'src/check.ts']
+run: node contracts/repository.mjs {{output}}/repo && cd {{output}}/repo && { node {{checkout}}/src/cli.ts check --gate --since main --announce-from changesets > {{output}}/gate.json; test $? -eq 1; } && test -s {{output}}/gate.json
+output:
+  file: gate.json
+  layout: json
+setAside:
+  keys: ['^version$']

@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "roles": {
+    "answerer": {
+      "version": 1,
+      "hash": "8387054bf84fbe7bf6593a38c8526e679aecb947cfa9900b541b91a0cee641f1"
+    },
+    "greeter": {
+      "version": 1,
+      "hash": "ac12fa7a3407dfe67ae120d2b28174e8a11f30f1fc04b7c975f230042de26979"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "start": "2026-12-03T10:00:00.000Z",
+  "stepMs": 1000,
+  "usage": { "inputTokens": 900, "outputTokens": 120 },
+  "steps": [
+    { "call": "give_answer", "input": { "answer": "Air scatters blue light the most.", "sure": true } }
+  ]
+}

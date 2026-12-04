@@ -17,6 +17,8 @@ If you are an agent working for someone who doesn't maintain Cast:
 - `pnpm install` sets `git config core.hooksPath scripts/hooks`, so the `commit-msg` hook runs the private-names guard
   on every commit message before the commit exists.
 - `pnpm typecheck`, `pnpm lint`, `pnpm test` (one worker), and `pnpm docs:build` when the docs changed.
+- `pnpm contracts` when a command's `--json` output may change: a difference needs a `rehearse: contracts/<file>` line
+  in an `announce` block of the changeset (CONTRIBUTING.md, "The JSON contracts").
 - `node scripts/private-names.ts --commits origin/main..HEAD` checks your commit messages, and
   `printf '%s\n%s' "$TITLE" "$BODY" | node scripts/private-names.ts --stdin` a pull request's title and body before you
   send them. CI checks both again, on every edit. No workflow reads comments, reviews, discussion posts or a release
