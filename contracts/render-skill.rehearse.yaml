@@ -1,0 +1,8 @@
+name: A role rendered as a skill, as rolecast render --json prints it
+describe: What a tool reads to write an agent skill's SKILL.md from a role, with a description YAML has to quote. A field that changes here changes for every reader of render.schema.json.
+covers: ['src/command.ts', 'src/render.ts', 'src/role.ts', 'src/targets/skill.ts']
+contract: true
+run: cd contracts/skill && node ../../src/cli.ts render release-notes --target skill --json > {{output}}/render.json && test -s {{output}}/render.json
+output:
+  file: render.json
+  layout: json

@@ -62,7 +62,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     options: [
       {
         flag: '--target',
-        value: '<claude-code|messages|fake|agent-sdk>',
+        value: '<claude-code|messages|fake|agent-sdk|skill>',
         says: 'The engine to render for.',
         since: '0.2.0',
         values: [
@@ -70,6 +70,7 @@ export const COMMANDS: readonly CommandSpec[] = [
           { value: 'claude-code', since: '0.3.0' },
           { value: 'fake', since: '0.3.0' },
           { value: 'agent-sdk', since: '1.2.0' },
+          { value: 'skill', since: 'unreleased' },
         ],
       },
       ...INPUT_OPTIONS,

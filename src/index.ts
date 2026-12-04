@@ -18,6 +18,7 @@ export {
   type Example,
   type Group,
   type Native,
+  type SkillNative,
   type Part,
   type Role,
   type RoleSpec,
@@ -39,6 +40,7 @@ export type {
   SystemPromptMode,
 } from './targets/claude-code.ts';
 export type { FakeOptions, FakeRendering, FakeTool } from './targets/fake.ts';
+export type { SkillRendering } from './targets/skill.ts';
 export type {
   AgentSdkLaunch,
   AgentSdkMcpServer,

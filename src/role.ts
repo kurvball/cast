@@ -59,9 +59,15 @@ export interface ClaudeCodeNative {
   readonly disallowedTools?: readonly string[];
 }
 
+export interface SkillNative {
+  readonly name?: string;
+  readonly description: string;
+}
+
 export interface Native {
   readonly 'claude-code'?: ClaudeCodeNative;
   readonly messages?: JsonObject;
+  readonly skill?: SkillNative;
 }
 
 export interface Example<I> {
@@ -115,6 +121,7 @@ interface Item {
 
 const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
+const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function section<I>(
   part: Part,
@@ -376,6 +383,26 @@ function checkSpec<I>(spec: RoleSpec<I>): void {
     (!isObject(spec.native) || Object.values(spec.native).some((value) => !isObject(value)))
   ) {
     refuse(id, 'its native options are an object per target, such as {messages: {inference_geo: "us"}}.');
+  }
+  const skill = isObject(spec.native) ? spec.native.skill : undefined;
+  if (skill !== undefined) {
+    if (!isObject(skill)) refuse(id, 'its native skill options are {name?, description}.');
+    const { name, description } = skill;
+    for (const key of Object.keys(skill))
+      if (key !== 'name' && key !== 'description')
+        refuse(id, `its native skill options have no \`${key}\`: name, description.`);
+    if (name !== undefined && (typeof name !== 'string' || !SKILL_NAME.test(name) || name.length > 64))
+      refuse(
+        id,
+        'its skill name is lowercase words joined by hyphens, at most 64 characters, such as "release-notes".',
+      );
+    if (
+      typeof description !== 'string' ||
+      description.trim() === '' ||
+      description.length > 1024 ||
+      /[\r\n]/.test(description)
+    )
+      refuse(id, 'its skill description is one line of at most 1024 characters, saying when to use it.');
   }
   const seenExamples = new Set<string>();
   for (const example of spec.examples ?? []) {

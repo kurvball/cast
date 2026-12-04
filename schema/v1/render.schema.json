@@ -11,14 +11,14 @@
       "$ref": "common.schema.json#/$defs/v"
     },
     "target": {
-      "description": "The engine it is for. agent-sdk: Claude's Agent SDK, its query().",
-      "enum": ["claude-code", "messages", "fake", "agent-sdk"]
+      "description": "The engine it is for. agent-sdk: Claude's Agent SDK, its query(). skill: an agent skill's SKILL.md.",
+      "enum": ["claude-code", "messages", "fake", "agent-sdk", "skill"]
     },
     "role": {
       "$ref": "common.schema.json#/$defs/roleRef"
     },
     "hash": {
-      "description": "The hash of what the engine gets. messages: the SHA-256 of the body's exact JSON bytes. claude-code: the first message, the system prompt, the model, effort and tool settings, not the per-launch file names. fake: the text, tools, contract, model and effort. agent-sdk: the prompt, the system prompt, the model, effort and tool settings, not the launch's settings path, servers or folders.",
+      "description": "The hash of what the engine gets. messages: the SHA-256 of the body's exact JSON bytes. claude-code: the first message, the system prompt, the model, effort and tool settings, not the per-launch file names. fake: the text, tools, contract, model and effort. agent-sdk: the prompt, the system prompt, the model, effort and tool settings, not the launch's settings path, servers or folders. skill: the SKILL.md's exact text.",
       "$ref": "common.schema.json#/$defs/hash"
     },
     "sections": {
@@ -184,6 +184,21 @@
         }
       },
       "additionalProperties": false
+    },
+    "name": {
+      "description": "skill: the skill's name, its frontmatter's name: the role's native skill name, or its id.",
+      "type": "string",
+      "x-added-in": "unreleased"
+    },
+    "description": {
+      "description": "skill: when to use the skill, its frontmatter's description.",
+      "type": "string",
+      "x-added-in": "unreleased"
+    },
+    "skill": {
+      "description": "skill: the SKILL.md, exactly: a frontmatter with name and description, a blank line, then what the role tells its agent.",
+      "type": "string",
+      "x-added-in": "unreleased"
     }
   },
   "allOf": [
@@ -221,6 +236,18 @@
       },
       "then": {
         "required": ["text", "tools", "contract", "model", "effort"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "target": {
+            "const": "skill"
+          }
+        }
+      },
+      "then": {
+        "required": ["name", "description", "skill"]
       }
     }
   ]

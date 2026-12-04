@@ -50,6 +50,9 @@ per-run sections, with each capture's text as its example's input:
   captures share become the role's `end`.
 - **One capture.** With one capture every paragraph is fixed, and the role has no input and no example. Give it a
   second capture that differs, or mark yourself what changes from run to run.
+- **Skill files.** A capture that opens with a frontmatter of exactly `name` and `description` is read as a skill: the
+  role carries them as `native.skill`, and import checks it with the `skill` target. See
+  [Render a role as an agent skill](/guides/skill/).
 - **What it can't know.** The role's tools, contract, defaults and `toolServer` aren't in the text: add them, then run
   `rolecast check`.
 - **Size.** Import lines up what lies between the paragraphs the captures share at their start and at their end. When

@@ -25,6 +25,11 @@
       "description": "Whether the config's roles include the file, so the other commands see the role.",
       "type": "boolean"
     },
+    "skill": {
+      "description": "Whether every capture was a skill file (a frontmatter of name and description, then a blank line), so the role carries native.skill and renders each back with --target skill.",
+      "type": "boolean",
+      "x-added-in": "unreleased"
+    },
     "sections": {
       "type": "object",
       "required": ["fixed", "run"],
