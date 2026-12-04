@@ -10,10 +10,9 @@ import { callTool, PROTOCOL_VERSIONS, serve, toolList, type Runner } from './mcp
 import { schemaValidator } from './schema.ts';
 import { VERSION } from './version.ts';
 
-const EXAMPLES = fileURLToPath(new URL('../examples/', import.meta.url));
 const CLI = fileURLToPath(new URL('./cli.ts', import.meta.url));
 const quiet = new PassThrough();
-const runner: Runner = { cli: CLI, cwd: EXAMPLES, log: quiet };
+
 const ajv = new Ajv2020({ strict: false, validateFormats: false });
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-mcp-')));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -32,6 +31,21 @@ const greeter = (extra = '') =>
     "export const greeter = role({ id: 'greeter', version: 1, told: [identity('You greet.'), task.run((input: { name: string }) => input.name)], examples: [{ name: 'Ada', input: { name: 'Ada' } }] });",
     '',
   ].join('\n');
+
+const BASICS = project('basics', {
+  'greeter.ts': greeter(),
+  'answerer.ts': [
+    `import { identity, role, task } from ${JSON.stringify(SOURCE)};`,
+    "export const answerer = role({ id: 'answerer', version: 1, told: [identity('You answer.'), task.run((input: { q: string }) => input.q)], contract: { schema: { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'] } }, examples: [{ name: 'one', input: { q: 'Why?' } }] });",
+    '',
+  ].join('\n'),
+});
+writeFileSync(join(BASICS, 'bad.json'), '{"nothing": true}\n');
+writeFileSync(
+  join(BASICS, 'answers.json'),
+  JSON.stringify({ v: 1, steps: [{ answer: { answer: 'Because.' } }] }),
+);
+const runner: Runner = { cli: CLI, cwd: BASICS, log: quiet };
 
 const tools = toolList() as {
   name: string;
@@ -66,17 +80,21 @@ describe('rolecast mcp: the tools', () => {
     expect(JSON.parse((listed!.content as { text: string }[])[0]!.text)).toEqual(listed!.structuredContent);
     const rendered = await callTool(
       'render',
-      { role: 'developer', target: 'agent-sdk', example: 'a first try' },
+      { role: 'greeter', target: 'agent-sdk', example: 'Ada' },
       runner,
     );
     expect(rendered).toMatchObject({ isError: false, structuredContent: { target: 'agent-sdk' } });
     expect(outputOf('render')(rendered!.structuredContent)).toBe(true);
     const checked = await callTool('check', {}, runner);
     expect(outputOf('check')(checked!.structuredContent)).toBe(true);
-    const failed = await callTool('validate', { role: 'idea-summary', answer: 'answers/bad.json' }, runner);
+    const failed = await callTool('validate', { role: 'answerer', answer: 'bad.json' }, runner);
     expect(failed).toMatchObject({ isError: false, structuredContent: { ok: false } });
     expect(outputOf('validate')(failed!.structuredContent)).toBe(true);
-    const played = await callTool('play', { role: 'developer', script: 'scripts/finishes.json' }, runner);
+    const played = await callTool(
+      'play',
+      { role: 'answerer', script: 'answers.json', example: 'one' },
+      runner,
+    );
     expect(played).toMatchObject({ isError: false, structuredContent: { ok: true } });
     expect(outputOf('play')(played!.structuredContent)).toBe(true);
     for (const [name, answer] of [
@@ -98,11 +116,11 @@ describe('rolecast mcp: the tools', () => {
       error: { code: 'no_role' },
     });
     for (const [args, says] of [
-      [{ role: 'developer' }, 'needs target'],
-      [{ role: 'developer', target: 'teletype' }, 'one of claude-code'],
-      [{ role: 'developer', target: 'fake', json: true }, 'takes no json'],
+      [{ role: 'greeter' }, 'needs target'],
+      [{ role: 'greeter', target: 'teletype' }, 'one of claude-code'],
+      [{ role: 'greeter', target: 'fake', json: true }, 'takes no json'],
       [{ role: 7, target: 'fake' }, 'a string'],
-      ['developer', 'as an object'],
+      ['greeter', 'as an object'],
     ] as const) {
       const refused = await callTool('render', args, runner);
       expect(refused, says).toMatchObject({ isError: true });
@@ -114,7 +132,7 @@ describe('rolecast mcp: the tools', () => {
     expect(await callTool('nothing', {}, runner)).toBeNull();
     const dashed = await callTool('render', { role: '--json', target: 'fake' }, runner);
     expect((dashed!.content as { text: string }[])[0]!.text).toContain("can't start with");
-    const helped = await callTool('render', { role: 'developer', target: 'fake', example: '-h' }, runner);
+    const helped = await callTool('render', { role: 'greeter', target: 'fake', example: '-h' }, runner);
     expect(JSON.parse((helped!.content as { text: string }[])[0]!.text)).toMatchObject({
       error: { says: expect.stringContaining('has no example "-h"') },
     });
@@ -184,10 +202,10 @@ describe('rolecast mcp: the protocol', () => {
   it('answers each tool called over the protocol, each answer meeting its command’s schema', async () => {
     const calls = [
       ['list', {}],
-      ['render', { role: 'developer', target: 'claude-code', example: 'a first try' }],
+      ['render', { role: 'greeter', target: 'claude-code', example: 'Ada' }],
       ['check', {}],
-      ['validate', { role: 'idea-summary', answer: 'answers/bad.json' }],
-      ['play', { role: 'developer', script: 'scripts/finishes.json' }],
+      ['validate', { role: 'answerer', answer: 'bad.json' }],
+      ['play', { role: 'answerer', script: 'answers.json', example: 'one' }],
     ] as const;
     const said = await talk(
       { jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2025-11-25' } },
