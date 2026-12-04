@@ -78,8 +78,10 @@ A field added is a minor release; a field removed, renamed or retyped is a major
 [RELEASING.md](RELEASING.md) says. Cast's release notes drop the `announce` block.
 
 Each scenario is marked `contract: true`, so editing it says nothing by itself: a changeset announces every change to
-a contract, whether its output changes, its file is edited (a new `run`, a new `setAside` rule), the set-aside rules in
-`rehearse.yaml` change, or it is renamed or removed (announce its old id). Each scenario checks its command's exit code
+a contract, whether its output changes, any field of its scenario changes (`run`, `covers`, `describe`, a `setAside`
+rule; a comment or a reformat doesn't count), the set-aside rules in `rehearse.yaml` change, or it is renamed or
+removed (announce its old id). One change passes unseen: `rehearse.yaml`'s `scenarios` globs no longer reading a
+contract's file, so read such a change by hand. Each scenario checks its command's exit code
 and that it printed something, so a command that crashes fails its scenario; to change an exit code on purpose, change
 the scenario's `run` and announce it.
 
