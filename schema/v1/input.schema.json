@@ -105,7 +105,7 @@
         },
         "agent-sdk": {
           "description": "The agent-sdk target's options.",
-          "x-added-in": "unreleased",
+          "x-added-in": "1.2.0",
           "type": "object",
           "additionalProperties": false,
           "properties": {

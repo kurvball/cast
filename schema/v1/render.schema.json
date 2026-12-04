@@ -106,12 +106,12 @@
     "prompt": {
       "description": "agent-sdk: the first user message, query()'s prompt.",
       "type": "string",
-      "x-added-in": "unreleased"
+      "x-added-in": "1.2.0"
     },
     "options": {
       "description": "agent-sdk: the options to pass to query(), as the SDK names them; the host adds its own (cwd, pathToClaudeCodeExecutable, an in-process MCP server).",
       "type": "object",
-      "x-added-in": "unreleased",
+      "x-added-in": "1.2.0",
       "required": ["systemPrompt"],
       "properties": {
         "systemPrompt": {

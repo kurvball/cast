@@ -69,7 +69,7 @@ export const COMMANDS: readonly CommandSpec[] = [
           { value: 'messages', since: '0.2.0' },
           { value: 'claude-code', since: '0.3.0' },
           { value: 'fake', since: '0.3.0' },
-          { value: 'agent-sdk', since: 'unreleased' },
+          { value: 'agent-sdk', since: '1.2.0' },
         ],
       },
       ...INPUT_OPTIONS,
