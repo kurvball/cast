@@ -14,7 +14,9 @@ Cast never calls a model. It tests a role three ways without one, each answering
 go wrong at run time or drift unseen: a tool the agent is told about and isn't granted, a contract that ends with a
 tool the role lacks, a rendering that changes between two renders, a schema the Messages API refuses, and a role whose
 hash changed without a new version. Errors fail it, so it belongs at a gate; warnings are listed. The lock,
-`cast.lock.json`, is what ties each role's hash to its version from one run to the next.
+`cast.lock.json`, is what ties each role's hash to its version from one run to the next. At a pull request's gate,
+`check --gate --since <ref> --announce-from changesets` also fails a change to what an agent is told that no changeset
+announces.
 
 ## validate: does this answer meet the contract?
 

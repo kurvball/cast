@@ -2,18 +2,18 @@
   "v": 1,
   "ok": true,
   "summary": "What agents are told: 1 role changed; no error, no warning",
-  "details": "### What agents are told\n\n| Role | Version | What changed |\n| --- | --- | --- |\n| `notes` | 1 → 2 | example \"two changes\" |\n\n**`notes`, example \"two changes\"**\n\n```diff\n  …\n  \n- Group the changes under Added, Changed and Fixed.\n+ Group the changes under Added, Changed, Fixed and Removed.\n  \n  …\n```",
+  "details": "### What agents are told\n\n| Role | Version | What changed | Announced in |\n| --- | --- | --- | --- |\n| `notes` | 1 → 2 | example \"two changes\" | `.changeset/notes-removed.md` |\n\n**`notes`, example \"two changes\"**\n\n```diff\n  …\n  \n- Group the changes under Added, Changed and Fixed.\n+ Group the changes under Added, Changed, Fixed and Removed.\n  \n  …\n```",
   "annotations": [
     {
       "file": "roles/notes.ts",
       "level": "notice",
       "title": "told-changed",
-      "message": "What this role tells its agent changed in \"two changes\". Version 1 → 2.",
+      "message": "What this role tells its agent changed in \"two changes\". Version 1 → 2. Announced in .changeset/notes-removed.md.",
       "id": "told-changed:notes"
     }
   ],
   "tool": {
     "name": "cast",
-    "version": "1.2.0"
+    "version": "1.4.0"
   }
 }

@@ -107,6 +107,128 @@ describe('the changelog after changeset version', () => {
     expect(tidied).toContain('- abc1234: a hash a person wrote.');
   });
 
+  it('drops the announce blocks, which are for tools, from the new version only', () => {
+    const older = [
+      '## 1.0.0',
+      '',
+      '_Released 2026-12-01._',
+      '',
+      '- 1234567: Kept by hand.',
+      '',
+      '  ```announce',
+      '  cast: kept-by-hand',
+      '  ```',
+      '',
+    ].join('\n');
+    const text = [
+      '# Changelog',
+      '',
+      '## 1.1.0',
+      '',
+      '### Patch Changes',
+      '',
+      '- abc1234: The greeter says hello.',
+      '',
+      '  ```announce',
+      '  cast: greeter',
+      '  ```',
+      '',
+      '- def5678: The answerer answers in French.',
+      '',
+      '  ~~~~announce title="for tools"',
+      '  cast: answerer — it speaks French now',
+      '  ```',
+      '  ~~~~',
+      '',
+      '  A changeset shows its block:',
+      '',
+      '  ````md',
+      '  ```announce',
+      '  cast: notes',
+      '  ```',
+      '  ````',
+      '',
+      'Every change a user would notice is written down here, newest first.',
+      '',
+      older,
+    ].join('\n');
+    const tidied = tidyChangelog(text, '2026-12-04').text;
+    expect(changelogSection(tidied, '1.1.0')).toBe(
+      [
+        '### Patch Changes',
+        '',
+        '- The greeter says hello.',
+        '',
+        '- The answerer answers in French.',
+        '',
+        '  A changeset shows its block:',
+        '',
+        '  ````md',
+        '  ```announce',
+        '  cast: notes',
+        '  ```',
+        '  ````',
+      ].join('\n'),
+    );
+    expect(tidied).toContain(older);
+  });
+
+  it('drops a block that starts an entry, and keeps the words after it as the entry', () => {
+    const text = [
+      '# Changelog',
+      '',
+      '## 1.1.0',
+      '',
+      '### Patch Changes',
+      '',
+      '- abc1234: ```announce',
+      '  cast: notes — shorter',
+      '  ```',
+      '- def5678: ```announce',
+      '  cast: greeter — friendlier',
+      '  ```',
+      '',
+      '  The greeter is friendlier.',
+      '',
+      'Every change a user would notice is written down here, newest first.',
+      '',
+    ].join('\n');
+    expect(changelogSection(tidyChangelog(text, '2026-12-04').text, '1.1.0')).toBe(
+      '### Patch Changes\n\n- The greeter is friendlier.',
+    );
+  });
+
+  it('keeps a fence that never closes, and everything after it', () => {
+    const text = [
+      '# Changelog',
+      '',
+      '## 1.1.0',
+      '',
+      '### Patch Changes',
+      '',
+      '- abc1234: A fix.',
+      '',
+      '  ```announce',
+      '  cast: greeter',
+      '',
+      '- def5678: Another fix.',
+      '',
+      'Every change a user would notice is written down here, newest first.',
+      '',
+      '## 1.0.0',
+      '',
+      '_Released 2026-12-01._',
+      '',
+      '- The first release.',
+      '',
+    ].join('\n');
+    const tidied = tidyChangelog(text, '2026-12-04').text;
+    expect(changelogSection(tidied, '1.1.0')).toBe(
+      '### Patch Changes\n\n- A fix.\n\n  ```announce\n  cast: greeter\n\n- Another fix.',
+    );
+    expect(changelogSection(tidied, '1.0.0')).toBe('- The first release.');
+  });
+
   it('changes nothing when no version came in', () => {
     expect(tidyChangelog(KEPT, '2026-12-04')).toEqual({ text: KEPT, moved: [] });
   });

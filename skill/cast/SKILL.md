@@ -77,7 +77,10 @@ An input file is `{"v": 1, "input": …, "options": {"claude-code": {"launch": {
 2. Render every example before and after, and read the difference: that is the change the agent will see.
 3. Raise the role's `version`. Once the role is in the lock, `rolecast check` fails with `unraised` if you don't.
 4. Run `pnpm exec rolecast check --lock` once nothing fails, and commit `cast.lock.json`.
-5. If the product keeps golden renderings, write them again on purpose and say so.
+5. When the repository keeps changesets, add one that announces the role: a fenced `announce` block below its
+   summary, with one line `cast: <role id>` per role added, changed or removed (end a line with ` — why` when the
+   summary doesn't say it). The gate's `--announce-from changesets` fails a change without one as `unannounced`.
+6. If the product keeps golden renderings, write them again on purpose and say so.
 
 When moving an existing prompt builder onto Cast, the rendering must equal the builder's output byte for byte for
 every fixture, every branch taken both ways, before the builder goes.
@@ -99,7 +102,7 @@ that never meets the contract (`no_answer`). Its run record holds hashes and nam
 Errors: `undeclared-tool` (what the agent reads names a tool this role isn't granted: any section, outside text
 included, the role's `end`, a tool's description), `contract-tool`, `no-example`, `unstable`, `renders-nowhere`,
 `refused-keyword` (give a `providerSchema`; a warning for a role that never renders for the Messages API), `unraised`,
-`lowered`. Warnings: `unnamed-tool`, `unknown-tool` (a snake_case name the text calls that no role declares, while
+`lowered`, and with `--announce-from changesets`, `unannounced` and `announce-unreadable`. Warnings: `unnamed-tool`, `unknown-tool` (a snake_case name the text calls that no role declares, while
 `check.tools` is unset), `outside-text`, `order`, `provider-schema`. A one-word tool name counts in backticks or as "the
 … tool". `check.ignoreToolNames` entries need a reason, and each is printed on every run.
 

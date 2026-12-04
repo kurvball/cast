@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { fenceCloses, fenceOpens, type Fence } from '../src/announce.ts';
 
 const VERSION_HEADING = /^## (\d+\.\d+\.\d+(?:-[\w.]+)?)$/;
 const HEADING = /^## /;
@@ -27,14 +28,55 @@ function placed(lines: string[]): string[] {
 }
 
 const COMMIT = /^- [0-9a-f]{7,40}: /;
+const ENDS_AN_ENTRY = /^(#{1,6} |- )/;
+const ENTRY = /^- (?:[0-9a-f]{7,40}: )?/;
 
-function cleaned(lines: string[]): string[] {
+function blockEnd(lines: readonly string[], from: number, fence: Fence): number {
+  for (let i = from + 1; i < lines.length; i += 1) {
+    if (fenceCloses(lines[i]!, fence)) return i;
+    if (ENDS_AN_ENTRY.test(lines[i]!)) return -1;
+  }
+  return -1;
+}
+
+function isNew(lines: readonly string[], at: number): boolean {
+  if (!VERSION_HEADING.test(lines[at]!)) return false;
+  const next = lines.slice(at + 1).find((line) => line.trim() !== '');
+  return next === undefined || !DATED.test(next);
+}
+
+function cleaned(lines: readonly string[]): string[] {
+  const out: string[] = [];
   let ours = false;
-  return lines.map((line) => {
-    if (HEADING.test(line)) ours = VERSION_HEADING.test(line);
-    if (!ours) return line;
-    return /^\s+$/.test(line) ? '' : line.replace(COMMIT, '- ');
-  });
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (HEADING.test(line)) ours = isNew(lines, i);
+    if (!ours) {
+      out.push(line);
+      continue;
+    }
+    const entry = ENTRY.exec(line)?.[0] ?? '';
+    const fence = fenceOpens(line.slice(entry.length));
+    const end = fence === null ? -1 : blockEnd(lines, i, fence);
+    if (fence !== null && end !== -1) {
+      const next = lines.findIndex((later, at) => at > end && later.trim() !== '');
+      if (fence.info !== 'announce') {
+        out.push(line.replace(COMMIT, '- '), ...lines.slice(i + 1, end + 1));
+        i = end;
+      } else if (entry !== '' && next !== -1 && /^\s/.test(lines[next]!)) {
+        out.push(`- ${lines[next]!.trim()}`);
+        i = next;
+      } else if (entry !== '') {
+        i = next === -1 ? end : next - 1;
+      } else {
+        while (out.at(-1)?.trim() === '') out.pop();
+        i = end;
+      }
+      continue;
+    }
+    out.push(/^\s+$/.test(line) ? '' : line.replace(COMMIT, '- '));
+  }
+  return out;
 }
 
 export function tidyChangelog(text: string, today: string): Tidied {
