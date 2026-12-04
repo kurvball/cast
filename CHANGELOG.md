@@ -3,6 +3,14 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 1.5.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- rolecast check --gate --since <ref> --announce-from changesets fails each role added, changed or removed that no changeset the change adds announces with a `cast: <role>` line in an `announce` block, as Rehearse's changeset format says. A line Cast can't read is an error on its changeset line. Cast's own changelog and release notes drop the announce blocks.
+
 ## 1.4.0
 
 _Released 2026-12-04._
