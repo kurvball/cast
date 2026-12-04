@@ -1,0 +1,69 @@
+{
+  "name": "@kurvball/cast",
+  "version": "0.0.0",
+  "private": true,
+  "description": "One versioned definition of what each agent is told, rendered exactly for the Claude Code CLI, the Messages API or a fake engine. It runs nothing itself.",
+  "keywords": [
+    "agents",
+    "prompts",
+    "claude-code",
+    "messages-api",
+    "roles",
+    "rendering",
+    "fake-engine"
+  ],
+  "license": "MIT",
+  "author": "Kurvball",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kurvball/cast.git"
+  },
+  "homepage": "https://kurvball.github.io/cast/",
+  "bugs": {
+    "url": "https://github.com/kurvball/cast/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "rolecast": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath scripts/hooks || true",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --maxWorkers=1",
+    "lint": "node scripts/private-names.ts && node scripts/no-baseline.ts && prettier --check . && oxlint --deny-warnings src scripts docs/scripts && ashlar check",
+    "format": "prettier --write .",
+    "smoke": "node scripts/smoke.ts",
+    "prepack": "pnpm build",
+    "docs:build": "pnpm --filter cast-docs build",
+    "docs:dev": "pnpm --filter cast-docs dev",
+    "docs:preview": "pnpm --filter cast-docs preview",
+    "changeset": "changeset",
+    "release:version": "changeset version && node scripts/changelog.ts && prettier --write CHANGELOG.md package.json",
+    "release:publish": "node scripts/release.ts"
+  },
+  "devDependencies": {
+    "@changesets/cli": "3.0.3",
+    "@kurvball/ashlar": "https://github.com/kurvball/ashlar/releases/download/v1.1.0/kurvball-ashlar-1.1.0.tgz",
+    "@types/node": "^22.20.5",
+    "oxlint": "1.96.0",
+    "prettier": "3.10.2",
+    "typescript": "7.0.2",
+    "vitest": "^3.2.7"
+  },
+  "packageManager": "pnpm@12.23.0"
+}

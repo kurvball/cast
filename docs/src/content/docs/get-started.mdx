@@ -1,0 +1,28 @@
+---
+title: Get started
+description: Install Cast from a GitHub Release and run rolecast.
+---
+
+Cast needs Node 22.18 or later, which runs TypeScript without a build step.
+
+## Install
+
+Cast isn't on npm. Each version is a [GitHub Release](https://github.com/kurvball/cast/releases) with the package's
+tarball attached. In your project, as a dev dependency, with the version you want in place of `<version>`:
+
+```sh
+pnpm add -D https://github.com/kurvball/cast/releases/download/v<version>/kurvball-cast-<version>.tgz
+pnpm exec rolecast --version
+```
+
+With npm: `npm install -D <the same URL>`, then `npx --no-install rolecast --version`.
+
+## The command is `rolecast`
+
+The project and the package are Cast, but the command is `rolecast`. A command named `cast` is already on many
+machines (Foundry's Ethereum tool, for one), and npm's `cast` package is someone else's. Never run a bare `npx cast`.
+
+## What comes next
+
+Writing a role, rendering it and checking it arrive with the library in 0.2.0. This page will walk from an empty folder
+to a rendered role.

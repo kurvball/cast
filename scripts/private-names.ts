@@ -5,23 +5,35 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const RESERVED = new Set([
+export const RESERVED: ReadonlySet<string> = new Set([
   '2da6b8469bef50bac52c74a888801564739c60191cebcd404b00d23e11e4aeaf',
   '162094c4d87101ff5aca2e655c39a40744052b4e1deb3f100391d45946db0bec',
   '8ba17dab9c42da0746392aa175b0062d63efde4345c12baf5736673eda70277c',
   'dab15e9fc243cf5ffc4f386f770b97e2b716e334e05972eb96dda08d107e1c96',
   '8aa77e6c635e3e956c30f54c0761517ddf804837082a96341b22e5e180f9aab4',
 ]);
-const WORD = /\w+/g;
+const TOKEN = /[\p{L}\p{N}_]+/gu;
 const NO_COMMIT = /^0+$/;
-const seen = new Map<string, boolean>();
 
-interface Text {
+export interface Text {
   where: string;
   text: string;
 }
 
-interface PullRequestEvent {
+export interface Guard {
+  root: string;
+  reserved: ReadonlySet<string>;
+  eventPath?: string;
+  stdin?: () => string;
+}
+
+interface Said {
+  code: number;
+  out: string;
+  err: string;
+}
+
+interface GitHubEvent {
   pull_request?: {
     title?: string;
     body?: string | null;
@@ -30,117 +42,198 @@ interface PullRequestEvent {
   };
   before?: string;
   after?: string;
+  ref?: string;
+  repository?: { default_branch?: string };
 }
 
-function reserved(word: string): boolean {
-  const lower = word.toLowerCase();
-  let hit = seen.get(lower);
-  if (hit === undefined) {
-    hit = RESERVED.has(createHash('sha256').update(lower).digest('hex'));
-    seen.set(lower, hit);
-  }
-  return hit;
+export const hashOf = (word: string): string => createHash('sha256').update(word.toLowerCase()).digest('hex');
+
+const plain = (token: string): string => token.normalize('NFD').replace(/\p{M}/gu, '');
+
+export function piecesOf(token: string): string[] {
+  const word = plain(token);
+  const pieces = word
+    .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1 $2')
+    .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2')
+    .split(/[^\p{L}]+|\s+/u)
+    .filter((piece) => piece !== '');
+  const forms = [word, ...pieces];
+  return [
+    ...new Set([...forms, ...forms.filter((form) => /s$/i.test(form)).map((form) => form.slice(0, -1))]),
+  ];
 }
 
-function columnsIn(line: string): number[] {
-  return [...line.matchAll(WORD)].filter((match) => reserved(match[0])).map((match) => match.index + 1);
+export function placesIn({ where, text }: Text, reserved: ReadonlySet<string>): string[] {
+  return text
+    .split('\n')
+    .flatMap((line, i) =>
+      [...line.matchAll(TOKEN)]
+        .filter((match) => piecesOf(match[0]).some((piece) => reserved.has(hashOf(piece))))
+        .map((match) => `${where}:${i + 1}:${match.index + 1}`),
+    );
 }
 
-function placesIn({ where, text }: Text): string[] {
-  return text.split('\n').flatMap((line, i) => columnsIn(line).map((column) => `${where}:${i + 1}:${column}`));
-}
-
-function git(args: string[]): string {
-  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-}
-
-function trackedFiles(): string[] {
-  const tracked = git(['ls-files', '-z'])
-    .split('\0')
-    .filter((file) => file !== '' && existsSync(join(ROOT, file)));
-  const found = tracked.flatMap((file) => {
-    if (columnsIn(file).length > 0) return [`${file}: its path`];
-    const text = readFileSync(join(ROOT, file), 'utf8');
-    if (text.includes('\0')) return [];
-    return placesIn({ where: file, text });
+function git(root: string, args: string[]): string {
+  return execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
-  report(found, `${tracked.length} tracked files`);
-  return found;
 }
 
-function commitsIn(range: string[]): Text[] {
-  const log = git(['log', '--format=%h%x00%B%x00', ...range]);
-  const fields = log.split('\0');
-  const commits: Text[] = [];
-  for (let i = 0; i + 1 < fields.length; i += 2) {
-    const hash = (fields[i] ?? '').trim();
-    if (hash !== '') commits.push({ where: `commit ${hash}`, text: fields[i + 1] ?? '' });
+const succeeds = (root: string, args: string[]): boolean => {
+  try {
+    git(root, args);
+    return true;
+  } catch {
+    return false;
   }
-  return commits;
+};
+
+function trackedFiles(options: Guard): Text[] {
+  return git(options.root, ['ls-files', '-z'])
+    .split('\0')
+    .filter((file) => file !== '' && existsSync(join(options.root, file)))
+    .flatMap((file) => {
+      const text = readFileSync(join(options.root, file), 'utf8');
+      const path = { where: `${file} (its path)`, text: file };
+      return text.includes('\0') ? [path] : [path, { where: file, text }];
+    });
 }
 
-function rangeOf(from: string | undefined, to: string | undefined): string[] {
+export function commitsIn(root: string, range: string[]): Text[] {
+  if (range.length === 0) return [];
+  const hashes = git(root, ['rev-list', ...range])
+    .split('\n')
+    .filter(Boolean);
+  return hashes.flatMap((hash) => {
+    const short = hash.slice(0, 7);
+    const message = git(root, ['log', '-1', '--format=%B', hash]);
+    const patch = git(root, [
+      '-c',
+      'core.quotePath=false',
+      'show',
+      '-m',
+      '--first-parent',
+      '--format=',
+      '--unified=0',
+      '--no-color',
+      '--no-ext-diff',
+      '-M',
+      hash,
+    ]);
+    const texts: Text[] = [{ where: `commit ${short} message`, text: message }];
+    let file = '';
+    for (const line of patch.split('\n')) {
+      if (line.startsWith('+++ ')) {
+        file = line.replace(/^\+\+\+ (b\/)?/, '');
+        if (file !== '/dev/null') texts.push({ where: `commit ${short} path`, text: file });
+      } else if (line.startsWith('rename to ')) {
+        texts.push({ where: `commit ${short} path`, text: line.slice('rename to '.length) });
+      } else if (line.startsWith('+') && !line.startsWith('+++')) {
+        texts.push({ where: `commit ${short} adds to ${file}`, text: line.slice(1) });
+      }
+    }
+    return texts;
+  });
+}
+
+export function rangeOf(
+  root: string,
+  from: string | undefined,
+  to: string | undefined,
+  ref?: string,
+): string[] {
   if (!to || NO_COMMIT.test(to)) return [];
-  if (!from || NO_COMMIT.test(from)) return ['-1', to];
-  return [`${from}..${to}`];
+  if (from && !NO_COMMIT.test(from) && succeeds(root, ['cat-file', '-e', `${from}^{commit}`])) {
+    return [`${from}..${to}`];
+  }
+  const others = git(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes/origin'])
+    .split('\n')
+    .filter((name) => name !== '' && !name.endsWith('/HEAD') && name !== `refs/remotes/origin/${ref ?? ''}`);
+  return [to, '--not', ...others];
 }
 
-function eventTexts(): Text[] {
-  const path = process.env.GITHUB_EVENT_PATH;
-  if (!path) throw new Error('--event needs GITHUB_EVENT_PATH, which GitHub Actions sets.');
-  const event = JSON.parse(readFileSync(path, 'utf8')) as PullRequestEvent;
+function eventTexts(options: Guard): Text[] {
+  if (!options.eventPath) throw new Error('--event reads GITHUB_EVENT_PATH, which GitHub Actions sets.');
+  const event = JSON.parse(readFileSync(options.eventPath, 'utf8')) as GitHubEvent;
   const pr = event.pull_request;
   if (pr) {
+    const commits = commitsIn(options.root, rangeOf(options.root, pr.base?.sha, pr.head?.sha, pr.head?.ref));
+    if (!commits.some((text) => text.where.endsWith(' message'))) {
+      throw new Error(
+        "The pull request's commits couldn't be read: its range from the base to the head held none.",
+      );
+    }
     return [
       { where: 'pull request title', text: pr.title ?? '' },
       { where: 'pull request body', text: pr.body ?? '' },
       { where: 'branch name', text: pr.head?.ref ?? '' },
-      ...commitsIn(rangeOf(pr.base?.sha, pr.head?.sha)),
+      ...commits,
     ];
   }
-  return commitsIn(rangeOf(event.before, event.after));
+  if (event.after) {
+    const ref = event.ref?.replace(/^refs\/heads\//, '');
+    return commitsIn(options.root, rangeOf(options.root, event.before, event.after, ref));
+  }
+  const main = event.repository?.default_branch ?? 'main';
+  return commitsIn(options.root, [`origin/${main}..HEAD`]);
 }
 
-function report(found: string[], what: string): void {
-  if (found.length === 0) {
-    process.stdout.write(`No reserved names in ${what}.\n`);
-    return;
-  }
-  process.stderr.write(
-    [
-      ...found.map((place) => `${place} uses a name reserved for a private project.`),
-      '',
-      'Reword each with a neutral name. AGENTS.md says why some names are reserved.',
-      '',
-    ].join('\n'),
-  );
+function verdict(texts: Text[], what: string, reserved: ReadonlySet<string>): Said {
+  if (texts.length === 0) return { code: 0, out: `Nothing to check: ${what} holds no text.\n`, err: '' };
+  const found = texts.flatMap((text) => placesIn(text, reserved));
+  const commits = texts.filter((text) => text.where.endsWith(' message')).length;
+  const counted =
+    commits > 0 ? `${texts.length} texts, from ${commits} commits and more` : `${texts.length} texts`;
+  if (found.length === 0) return { code: 0, out: `No reserved names in ${counted}: ${what}.\n`, err: '' };
+  const lines = found.map((place) => `${place} uses a name reserved for a private project.`);
+  const advice = 'Reword each with a neutral name. AGENTS.md says why some names are reserved.';
+  return { code: 1, out: '', err: `${[...lines, '', advice].join('\n')}\n` };
 }
 
-function check(args: string[]): number {
-  if (args[0] === '--event') {
-    const texts = eventTexts();
-    const found = texts.flatMap(placesIn);
-    report(found, `${texts.length} titles, bodies, branch names and commit messages`);
-    return found.length > 0 ? 1 : 0;
-  }
-  if (args[0] === '--commits') {
-    const texts = commitsIn([args[1] ?? 'origin/main..HEAD']);
-    const found = texts.flatMap(placesIn);
-    report(found, `${texts.length} commit messages`);
-    return found.length > 0 ? 1 : 0;
-  }
-  if (args[0] === '--stdin') {
-    const found = placesIn({ where: 'stdin', text: readFileSync(0, 'utf8') });
-    report(found, 'the text given');
-    return found.length > 0 ? 1 : 0;
-  }
-  if (args.length > 0) {
-    process.stderr.write(
-      'Usage: private-names.ts [--event | --commits <range> | --stdin]\n  With no option, it checks every tracked file and path.\n',
+const USAGE = [
+  'Usage: node scripts/private-names.ts [--event | --commits <range> | --history | --stdin]',
+  '  With no option, it checks every tracked file and its path.',
+  '  --event     in GitHub Actions: the pull request title, body and branch, and every commit in it, or the pushed commits',
+  '  --commits   every commit in a range (origin/main..HEAD by default): its message, the paths it touches, the lines it adds',
+  '  --history   every commit on every branch, as --commits does: run it before the repository goes public',
+  '  --stdin     the text given on standard input, such as a title and a body before they are sent',
+].join('\n');
+
+export function guard(args: string[], options: Guard): Said {
+  const [mode, value] = args;
+  if (mode === undefined)
+    return verdict(trackedFiles(options), 'the tracked files and their paths', options.reserved);
+  if (mode === '--event')
+    return verdict(eventTexts(options), 'the event’s titles, bodies, branches and commits', options.reserved);
+  if (mode === '--commits') {
+    return verdict(
+      commitsIn(options.root, [value ?? 'origin/main..HEAD']),
+      `the commits in ${value ?? 'origin/main..HEAD'}`,
+      options.reserved,
     );
-    return 2;
   }
-  return trackedFiles().length > 0 ? 1 : 0;
+  if (mode === '--history')
+    return verdict(commitsIn(options.root, ['--all']), 'every commit on every branch', options.reserved);
+  if (mode === '--stdin' && options.stdin)
+    return verdict([{ where: 'stdin', text: options.stdin() }], 'the text given', options.reserved);
+  return { code: 2, out: '', err: `${USAGE}\n` };
 }
 
-process.exit(check(process.argv.slice(2)));
+const extra = (process.env.PRIVATE_NAMES_EXTRA_HASHES ?? '')
+  .split(',')
+  .filter((hash) => /^[0-9a-f]{64}$/.test(hash));
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const said = guard(process.argv.slice(2), {
+    root: ROOT,
+    reserved: new Set([...RESERVED, ...extra]),
+    eventPath: process.env.GITHUB_EVENT_PATH,
+    stdin: () => readFileSync(0, 'utf8'),
+  });
+  process.stdout.write(said.out);
+  process.stderr.write(said.err);
+  process.exitCode = said.code;
+}
