@@ -240,6 +240,13 @@ describe('rolecast import', () => {
     writeFileSync(join(root, 'captures', 'other.md'), '---\nname: notes\nlicense: MIT\n---\n\nBody.\n');
     const plain = await command(['import', 'other', 'captures/other.md', '--json'], { cwd: root });
     expect(JSON.parse(plain.out)).toMatchObject({ ok: true, skill: false });
+    writeFileSync(
+      join(root, 'captures', 'broken.md'),
+      '---\nname: broken\ndescription: "line one\\nline two"\n---\n\nBody.\n',
+    );
+    const kept = await command(['import', 'broken', 'captures/broken.md'], { cwd: root });
+    expect(kept.code).toBe(0);
+    expect(kept.out).toContain("open with a frontmatter the skill target wouldn't write the same");
   });
 
   it('refuses a bad id, no capture, a file already there, a taken id, two captures of one name, and text that is not UTF-8', async () => {

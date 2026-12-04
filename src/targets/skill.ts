@@ -1,5 +1,5 @@
 import { CastError } from '../errors.ts';
-import { hashOf } from '../json.ts';
+import { sha256 } from '../json.ts';
 import { joined, writeTold, type Role } from '../role.ts';
 import { roleRef, sectionRefs, type RoleRef, type SectionRef } from './common.ts';
 
@@ -14,24 +14,34 @@ export interface SkillRendering {
   readonly skill: string;
 }
 
-const INDICATOR = /^[-?:,[\]{}#&*!|>'"%@`]/;
-const NOT_TEXT =
-  /^(?:true|false|yes|no|on|off|y|n|null|~|[-+]?(?:\.inf|\.nan)|[-+]?(?:0x[0-9a-f]+|0o[0-7]+|[0-9][0-9_]*(?:\.[0-9_]*)?(?:e[-+]?[0-9]+)?|\.[0-9]+(?:e[-+]?[0-9]+)?))$/i;
-const UNSEEN = new Set([0x7f, 0x85, 0x2028, 0x2029, 0xfeff]);
-const unsafe = (text: string): boolean =>
-  [...text].some((mark) => mark.codePointAt(0)! < 0x20 || UNSEEN.has(mark.codePointAt(0)!));
+const INDICATOR = /^[-?:,[\]{}#&*!|>'"%@`=<.+0-9]/;
+const NOT_TEXT = /^(?:true|false|yes|no|on|off|y|n|null|~)$/i;
+const ESCAPED = new Set([0x2028, 0x2029, 0xfeff, 0xfffe, 0xffff]);
+
+const escaped = (point: number): boolean =>
+  point < 0x20 ||
+  (point >= 0x7f && point <= 0x9f) ||
+  (point >= 0xd800 && point <= 0xdfff) ||
+  ESCAPED.has(point);
 
 export function yamlScalar(text: string): string {
+  const points = [...text].map((mark) => mark.codePointAt(0)!);
   const plain =
     text !== '' &&
     text.trim() === text &&
     !INDICATOR.test(text) &&
     !NOT_TEXT.test(text) &&
-    !unsafe(text) &&
+    !points.some(escaped) &&
     !text.includes(': ') &&
     !text.includes(' #') &&
     !text.endsWith(':');
-  return plain ? text : JSON.stringify(text);
+  if (plain) return text;
+  return [...JSON.stringify(text)]
+    .map((mark) => {
+      const point = mark.codePointAt(0)!;
+      return point >= 0x20 && escaped(point) ? `\\u${point.toString(16).padStart(4, '0')}` : mark;
+    })
+    .join('');
 }
 
 export const frontmatterOf = (name: string, description: string): string =>
@@ -54,7 +64,7 @@ export function renderSkill<I>(role: Role<I>, input: I): SkillRendering {
     v: 1,
     target: 'skill',
     role: roleRef(role as Role<unknown>),
-    hash: hashOf({ skill }),
+    hash: sha256(skill),
     sections: sectionRefs(writing.sections),
     name,
     description: native.description,

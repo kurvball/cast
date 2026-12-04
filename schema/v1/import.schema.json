@@ -26,7 +26,7 @@
       "type": "boolean"
     },
     "skill": {
-      "description": "Whether every capture was a skill file (a frontmatter of name and description, then a blank line), so the role carries native.skill and renders each back with --target skill.",
+      "description": "Whether every capture was a skill file the skill target writes back the same: a frontmatter of name then description, each as Cast writes it, with LF line ends, then a blank line. The role then carries native.skill and renders each capture back with --target skill.",
       "type": "boolean",
       "x-added-in": "unreleased"
     },

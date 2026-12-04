@@ -206,6 +206,17 @@ async function importCommand(
       ? `It tells its agent each capture byte for byte: ${imported.examples.map((example) => `${example.name} (${example.bytes} bytes)`).join(', ')}.`
       : `It doesn't tell its agent ${missed.map((example) => example.name).join(', ')} byte for byte, which is a bug in Cast: please report it with the captures.`,
   );
+  const opens = (file: string) => {
+    try {
+      return /^---\r?\n/.test(readFileSync(path.resolve(cwd, file), 'utf8'));
+    } catch {
+      return false;
+    }
+  };
+  if (!imported.skill && files.length > 0 && files.every(opens))
+    lines.push(
+      "Its captures open with a frontmatter the skill target wouldn't write the same (name then description, each as Cast writes it, LF line ends), so it stays part of the text.",
+    );
   if (imported.skill)
     lines.push(
       `Its captures are skill files: rolecast render ${imported.role.id} --target skill gives each back, frontmatter and all.`,

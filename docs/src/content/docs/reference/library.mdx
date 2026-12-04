@@ -67,8 +67,8 @@ const saveNotes = tool({
 <Since v="0.2.0" />
 
 `render(role, input, target, options?)`. The role for one engine, sent nowhere. `target` is `'messages'` (since 0.2.0),
-`'claude-code'` or `'fake'` (since 0.3.0), `'agent-sdk'` (since 1.2.0), or `'skill'` (since unreleased). `options`
-holds one object per target.
+`'claude-code'` or `'fake'` (since 0.3.0), `'agent-sdk'` (since 1.2.0), or `'skill'` <Since v="unreleased" />.
+`options` holds one object per target.
 
 ```ts title="src/send.ts"
 const { body, hash } = render(notes, { version: '2.4.0', changes: [] }, 'messages');

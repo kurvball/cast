@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { checkRoles } from '../check.ts';
 import { render } from '../render.ts';
@@ -29,6 +30,7 @@ describe('the skill target', () => {
         '',
       ].join('\n'),
     );
+    expect(rendering.hash).toBe(createHash('sha256').update(rendering.skill).digest('hex'));
     expect(rendering).toMatchObject({
       target: 'skill',
       name: 'release-notes',
@@ -70,6 +72,12 @@ describe('the skill target', () => {
       '123',
       '0x1f',
       '.5',
+      '+1',
+      '1:30',
+      '2001-01-01',
+      '0b101',
+      '=',
+      '<<',
       '- a list',
       '@here',
       '`code`',
@@ -79,10 +87,13 @@ describe('the skill target', () => {
       'ends:',
       ' padded',
       'tab\there',
-      'line break',
       '',
     ])
       expect(yamlScalar(quoted)).toBe(JSON.stringify(quoted));
+    expect(yamlScalar('a\u007fb\u0085c\u2028d\ufeffe\uffff')).toBe(
+      '"a\\u007fb\\u0085c\\u2028d\\ufeffe\\uffff"',
+    );
+    expect(yamlScalar('lone \ud800')).toBe('"lone \\ud800"');
   });
 
   it('refuses a role whose skill options are wrong, and a skill rendering with none', () => {

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path';
 import { configAt, importModule, loadProject, roleFilesOf } from './config.ts';
 import { CastError } from './errors.ts';
-import { isRole, joined, writeTold, type Role, type SkillNative } from './role.ts';
+import { isRole, joined, skillProblem, writeTold, type Role, type SkillNative } from './role.ts';
 import { frontmatterOf, renderSkill } from './targets/skill.ts';
 
 export interface Capture {
@@ -284,8 +284,7 @@ export function skillOf(captures: readonly Capture[]): { skill: SkillNative; bod
   const description = scalar(first[2]!);
   if (name === null || description === null || `${frontmatterOf(name, description)}\n` !== first[0])
     return null;
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || name.length > 64) return null;
-  if (description.trim() === '' || description.length > 1024) return null;
+  if (skillProblem({ name, description }) !== null) return null;
   const bodies = captures.map((capture) => ({ ...capture, text: capture.text.slice(first[0].length) }));
   if (bodies.some((body) => /^[\r\n]*$/.test(body.text))) return null;
   return { skill: { name, description }, bodies };

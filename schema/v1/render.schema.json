@@ -18,7 +18,7 @@
       "$ref": "common.schema.json#/$defs/roleRef"
     },
     "hash": {
-      "description": "The hash of what the engine gets. messages: the SHA-256 of the body's exact JSON bytes. claude-code: the first message, the system prompt, the model, effort and tool settings, not the per-launch file names. fake: the text, tools, contract, model and effort. agent-sdk: the prompt, the system prompt, the model, effort and tool settings, not the launch's settings path, servers or folders. skill: the SKILL.md's exact text.",
+      "description": "The hash of what the engine gets. messages: the SHA-256 of the body's exact JSON bytes. claude-code: the first message, the system prompt, the model, effort and tool settings, not the per-launch file names. fake: the text, tools, contract, model and effort. agent-sdk: the prompt, the system prompt, the model, effort and tool settings, not the launch's settings path, servers or folders. skill: the SHA-256 of the SKILL.md's exact bytes, as sha256sum gives it.",
       "$ref": "common.schema.json#/$defs/hash"
     },
     "sections": {

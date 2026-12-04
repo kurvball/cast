@@ -46,7 +46,7 @@ export const TOOLS: readonly Tool[] = [
   {
     name: 'render',
     description:
-      'Renders a role for one engine, and sends nothing: the first message and arguments for claude-code, the prompt and query() options for agent-sdk, the request and body for messages, the text and tools for fake. Answers with render.schema.json.',
+      'Renders a role for one engine, and sends nothing: the first message and arguments for claude-code, the prompt and query() options for agent-sdk, the request and body for messages, the text and tools for fake, the SKILL.md for skill. Answers with render.schema.json.',
     schema: 'render',
     args: {
       role: { kind: 'string', description: "The role's id." },
