@@ -77,7 +77,11 @@ A field added is a minor release; a field removed, renamed or retyped is a major
 Rehearse counts a scenario whose file your branch edits as changed on purpose ("edited"), and doesn't ask a
 changeset for it. Edit a file in `contracts/` only to change that contract, say so in your changeset, and expect the
 review to read its difference as a contract change. Each scenario checks its command's exit code and that it printed
-something, so a command that crashes fails its scenario.
+something, so a command that crashes fails its scenario; an exit code you mean to change is such an edit, to the
+scenario's `run`.
+
+On a branch for an older line, compare with that line's base instead:
+`pnpm exec rehearse compare --base "$(git merge-base HEAD origin/release/1.x)" --announce-from changesets 'contracts/**'`.
 
 To run Cast from source, without a build: `node src/cli.ts help`. `pnpm install` also points Git at `scripts/hooks`,
 whose `commit-msg` hook checks each commit message for reserved names before the commit exists.
