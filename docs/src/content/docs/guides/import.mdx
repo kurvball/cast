@@ -41,9 +41,9 @@ per-run sections, with each capture's text as its example's input:
 
 ## What import decides, and what it leaves to you
 
-- **Paragraphs.** Import splits each capture at its blank lines, keeps in order the paragraphs every capture holds,
-  and makes each a fixed section: `identity` for the first, `protocol` for the rest. Change the parts to what each
-  section is.
+- **Paragraphs.** Import splits each capture at its blank lines (a capture with Windows line ends at its own), keeps
+  in order the paragraphs every capture holds, and makes each a fixed section: `identity` for the first, `protocol`
+  for the rest. A blank paragraph is never one of them. Change the parts to what each section is.
 - **What differs.** What lies between those paragraphs becomes a `task.run` section, `text1`, `text2` and so on. A
   capture that has nothing there gives `null`, and the section drops out of its rendering. The trailing newlines all
   captures share become the role's `end`.
@@ -51,9 +51,14 @@ per-run sections, with each capture's text as its example's input:
   second capture that differs, or mark yourself what changes from run to run.
 - **What it can't know.** The role's tools, contract, defaults and `toolServer` aren't in the text: add them, then run
   `rolecast check`.
-- **The file.** It writes `roles/<id>.ts` beside the config, or the file `--out` names, and never over a file. Its
-  output says when the config's `roles` don't include it. `--from <module>` changes the module the role imports Cast
-  from, when yours isn't `@kurvball/cast`.
+- **Size.** Import lines up what lies between the paragraphs the captures share at their start and at their end. When
+  two captures differ there in more than about two thousand paragraphs each, it refuses: import fewer or shorter
+  captures.
+- **The file.** It writes `roles/<id>.ts` beside the config, or the file `--out` names, and never over a file. The
+  role's variable is the id in camel case, with `Role` after it when that is a word JavaScript keeps, such as
+  `defaultRole`. Its output says when the config's `roles` don't include the file. `--from <module>` changes the module
+  the role imports Cast from, when yours isn't `@kurvball/cast`; if the role then doesn't load, import removes the file
+  and says why.
 
 Import checks the role it wrote: it renders each example and compares it with its capture, and exits 1 if one differs.
 With `--json` it prints what it wrote, as [`import`'s JSON](/reference/json/#rolecast-import-json) says.

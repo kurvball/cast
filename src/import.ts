@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { configAt, importModule, loadProject, roleFilesOf } from './config.ts';
 import { CastError } from './errors.ts';
@@ -15,6 +15,7 @@ export type Planned =
 
 export interface Plan {
   readonly told: readonly Planned[];
+  readonly join: string;
   readonly end: string;
   readonly fields: readonly string[];
   readonly inputs: readonly Readonly<Record<string, string | null>>[];
@@ -35,32 +36,102 @@ export interface Imported {
   }[];
 }
 
-const PARAGRAPH = '\n\n';
 const CELLS_MOST = 4_000_000;
 const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const TAKEN = new Set([
+  'arguments',
+  'await',
+  'break',
+  'case',
+  'catch',
+  'class',
+  'const',
+  'continue',
+  'debugger',
+  'default',
+  'delete',
+  'do',
+  'else',
+  'enum',
+  'eval',
+  'export',
+  'extends',
+  'false',
+  'finally',
+  'for',
+  'function',
+  'identity',
+  'if',
+  'implements',
+  'import',
+  'in',
+  'instanceof',
+  'interface',
+  'let',
+  'new',
+  'null',
+  'package',
+  'private',
+  'protected',
+  'protocol',
+  'public',
+  'return',
+  'role',
+  'static',
+  'super',
+  'switch',
+  'task',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'typeof',
+  'var',
+  'void',
+  'while',
+  'with',
+  'yield',
+]);
+
+const anchorable = (paragraph: string): boolean => paragraph.trim() !== '';
 
 function shared(a: readonly string[], b: readonly string[]): string[] {
-  const cols = b.length + 1;
-  if ((a.length + 1) * cols > CELLS_MOST) return [];
-  const longest = new Uint32Array((a.length + 1) * cols);
-  for (let i = a.length - 1; i >= 0; i -= 1)
-    for (let j = b.length - 1; j >= 0; j -= 1)
-      longest[i * cols + j] =
-        a[i] === b[j]
-          ? longest[(i + 1) * cols + j + 1]! + 1
-          : Math.max(longest[(i + 1) * cols + j]!, longest[i * cols + j + 1]!);
-  const kept: string[] = [];
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head += 1;
+  let tail = 0;
+  while (
+    tail < a.length - head &&
+    tail < b.length - head &&
+    a[a.length - 1 - tail] === b[b.length - 1 - tail]
+  )
+    tail += 1;
+  const x = a.slice(head, a.length - tail);
+  const y = b.slice(head, b.length - tail);
+  if ((x.length + 1) * (y.length + 1) > CELLS_MOST)
+    throw new CastError(
+      'import',
+      `Between the paragraphs they share at the start and at the end, two captures differ in ${x.length} and ${y.length} paragraphs: too many to line up. Import fewer or shorter captures.`,
+    );
+  const cols = y.length + 1;
+  const longest = new Uint32Array((x.length + 1) * cols);
+  const same = (i: number, j: number) => x[i] === y[j] && anchorable(x[i]!);
+  for (let i = x.length - 1; i >= 0; i -= 1)
+    for (let j = y.length - 1; j >= 0; j -= 1)
+      longest[i * cols + j] = same(i, j)
+        ? longest[(i + 1) * cols + j + 1]! + 1
+        : Math.max(longest[(i + 1) * cols + j]!, longest[i * cols + j + 1]!);
+  const middle: string[] = [];
   let i = 0;
   let j = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      kept.push(a[i]!);
+  while (i < x.length && j < y.length) {
+    if (same(i, j)) {
+      middle.push(x[i]!);
       i += 1;
       j += 1;
     } else if (longest[(i + 1) * cols + j]! >= longest[i * cols + j + 1]!) i += 1;
     else j += 1;
   }
-  return kept;
+  return [...a.slice(0, head), ...middle, ...a.slice(a.length - tail)].filter(anchorable);
 }
 
 function slicesOf(paragraphs: readonly string[], anchors: readonly string[]): string[][] {
@@ -75,13 +146,26 @@ function slicesOf(paragraphs: readonly string[], anchors: readonly string[]): st
   return slices;
 }
 
-const trailingNewlines = (text: string): number => text.length - text.replace(/\n+$/, '').length;
+function trailing(text: string, line: string): number {
+  let at = text.length;
+  while (at >= line.length && text.startsWith(line, at - line.length)) at -= line.length;
+  return (text.length - at) / line.length;
+}
 
 export function planOf(captures: readonly Capture[]): Plan {
-  const endLength = Math.min(...captures.map((capture) => trailingNewlines(capture.text)));
-  const bodies = captures.map((capture) => capture.text.slice(0, capture.text.length - endLength));
-  const paragraphs = bodies.map((body) => body.split(PARAGRAPH));
-  const anchors = paragraphs.slice(1).reduce((kept, each) => shared(kept, each), paragraphs[0]!);
+  const crlf = captures.every(
+    (capture) => capture.text.includes('\r\n') && !/(?:^|[^\r])\n/.test(capture.text),
+  );
+  const line = crlf ? '\r\n' : '\n';
+  const join = `${line}${line}`;
+  const endLines = Math.min(...captures.map((capture) => trailing(capture.text, line)));
+  const bodies = captures.map((capture) =>
+    capture.text.slice(0, capture.text.length - endLines * line.length),
+  );
+  const paragraphs = bodies.map((body) => body.split(join));
+  const anchors = paragraphs
+    .slice(1)
+    .reduce((kept, each) => shared(kept, each), paragraphs[0]!.filter(anchorable));
   const slices = paragraphs.map((each) => slicesOf(each, anchors));
   const told: Planned[] = [];
   const fields: string[] = [];
@@ -92,19 +176,24 @@ export function planOf(captures: readonly Capture[]): Plan {
       fields.push(field);
       told.push({ kind: 'run', field });
       slices.forEach((each, i) => {
-        inputs[i]![field] = each[at]!.length === 0 ? null : each[at]!.join(PARAGRAPH);
+        inputs[i]![field] = each[at]!.length === 0 ? null : each[at]!.join(join);
       });
     }
     if (at < anchors.length) told.push({ kind: 'fixed', text: anchors[at]! });
   }
-  return { told, end: '\n'.repeat(endLength), fields, inputs };
+  return { told, join, end: line.repeat(endLines), fields, inputs };
 }
+
+const UNSEEN = /[\u2028\u2029\ufeff]/g;
 
 export function quoted(text: string): string {
   const singles = text.split("'").length - 1;
   const doubles = text.split('"').length - 1;
-  if (singles > doubles) return JSON.stringify(text);
-  return `'${JSON.stringify(text).slice(1, -1).replaceAll('\\"', '"').replaceAll("'", "\\'")}'`;
+  const written =
+    singles > doubles
+      ? JSON.stringify(text)
+      : `'${JSON.stringify(text).slice(1, -1).replaceAll('\\"', '"').replaceAll("'", "\\'")}'`;
+  return written.replace(UNSEEN, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
 const words = (id: string) => id.split('-');
@@ -117,11 +206,13 @@ const pascal = (id: string) =>
     .map((word) => `${word[0]!.toUpperCase()}${word.slice(1)}`)
     .join('');
 
-const partOf = (at: number): 'identity' | 'protocol' => (at === 0 ? 'identity' : 'protocol');
+export const exportName = (id: string): string => (TAKEN.has(camel(id)) ? `${camel(id)}Role` : camel(id));
 
 export function sourceOf(id: string, plan: Plan, captures: readonly Capture[], from: string): string {
   const type = `${pascal(id)}Input`;
   const run = plan.fields.length > 0;
+  const first = plan.told.findIndex((item) => item.kind === 'fixed');
+  const partOf = (at: number): 'identity' | 'protocol' => (at === first ? 'identity' : 'protocol');
   const parts = plan.told.flatMap((item, at) => (item.kind === 'fixed' ? [partOf(at)] : ['task']));
   const names = [...new Set([...parts, 'role'])].sort();
   const lines = [`import { ${names.join(', ')} } from ${quoted(from)};`, ''];
@@ -130,7 +221,7 @@ export function sourceOf(id: string, plan: Plan, captures: readonly Capture[], f
     for (const field of plan.fields) lines.push(`  readonly ${field}: string | null;`);
     lines.push('}', '');
   }
-  lines.push(`export const ${camel(id)} = role({`, `  id: ${quoted(id)},`, '  version: 1,', '  told: [');
+  lines.push(`export const ${exportName(id)} = role({`, `  id: ${quoted(id)},`, '  version: 1,', '  told: [');
   plan.told.forEach((item, at) => {
     lines.push(
       item.kind === 'fixed'
@@ -139,6 +230,7 @@ export function sourceOf(id: string, plan: Plan, captures: readonly Capture[], f
     );
   });
   lines.push('  ],');
+  if (plan.join !== '\n\n') lines.push(`  join: ${quoted(plan.join)},`);
   if (plan.end !== '') lines.push(`  end: ${quoted(plan.end)},`);
   if (run) {
     lines.push('  examples: [');
@@ -173,8 +265,9 @@ function capturesFrom(cwd: string, files: readonly string[]): Capture[] {
     const text = raw.toString('utf8');
     if (!Buffer.from(text, 'utf8').equals(raw))
       throw new CastError('import', `${file} isn't UTF-8 text, so no role could tell it byte for byte.`);
-    if (text.replace(/\n+$/, '') === '') throw new CastError('import', `${file} holds no text.`);
-    return { name: path.basename(file).replace(/\.[^.]*$/, ''), file, text };
+    if (/^[\r\n]*$/.test(text)) throw new CastError('import', `${file} holds no text.`);
+    const base = path.basename(file);
+    return { name: base.replace(/\.[^.]*$/, '') || base, file, text };
   });
   const seen = new Set<string>();
   for (const capture of captures) {
@@ -205,7 +298,10 @@ export async function importRole(
   const configured = await configAt(cwd);
   const file = out === undefined ? path.join(configured.root, 'roles', `${id}.ts`) : path.resolve(cwd, out);
   if (existsSync(file))
-    throw new CastError('usage', `${file} is already there: Cast writes a new role, never over a file.`);
+    throw new CastError(
+      'usage',
+      `${path.relative(cwd, file) || file} is already there: Cast writes a new role, never over a file.`,
+    );
   if (roleFilesOf(configured).length > 0) {
     const project = await loadProject(cwd);
     const taken = project.roles.find((loaded) => loaded.role.id === id);
@@ -214,13 +310,32 @@ export async function importRole(
   }
   const captures = capturesFrom(cwd, files);
   const plan = planOf(captures);
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, sourceOf(id, plan, captures, from));
-  const written = Object.values(await importModule(file)).find(
-    (value): value is Role<unknown> => isRole(value) && value.id === id,
-  );
-  if (written === undefined)
-    throw new CastError('import', `${file} was written, and Cast found no role "${id}" in it.`);
+  const shown = path.relative(cwd, file) || file;
+  try {
+    mkdirSync(path.dirname(file), { recursive: true });
+  } catch (error) {
+    throw new CastError('import', `Cast couldn't make the folder for ${shown}: ${(error as Error).message}`);
+  }
+  try {
+    writeFileSync(file, sourceOf(id, plan, captures, from), { flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+      throw new CastError('usage', `${shown} is already there: Cast writes a new role, never over a file.`);
+    throw new CastError('import', `Cast couldn't write ${shown}: ${(error as Error).message}`);
+  }
+  let written: Role<unknown> | undefined;
+  try {
+    written = Object.values(await importModule(file)).find(
+      (value): value is Role<unknown> => isRole(value) && value.id === id,
+    );
+    if (written === undefined) throw new CastError('import', `it holds no role "${id}".`);
+  } catch (error) {
+    rmSync(file, { force: true });
+    throw new CastError(
+      'import',
+      `Cast wrote ${shown} and couldn't load the role from it, so it removed the file: ${(error as Error).message}`,
+    );
+  }
   const examples = captures.map((capture, i) => ({
     name: capture.name,
     capture: capture.file,

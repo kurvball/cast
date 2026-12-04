@@ -1,10 +1,18 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { command } from './command.ts';
-import { planOf, toldText, type Capture, type Plan } from './import.ts';
+import { exportName, planOf, quoted, sourceOf, toldText, type Capture, type Plan } from './import.ts';
 import { identity, protocol, role, task } from './role.ts';
 import { schemaValidator } from './schema.ts';
 
@@ -26,6 +34,7 @@ const roleOf = (plan: Plan, captures: readonly Capture[]) =>
           ? identity(item.text)
           : protocol(item.text),
     ),
+    join: plan.join,
     end: plan.end,
     examples:
       plan.fields.length === 0
@@ -63,10 +72,46 @@ describe('the paragraphs of the captures', () => {
         { kind: 'fixed', text: 'One.' },
         { kind: 'fixed', text: 'Two.' },
       ],
+      join: '\n\n',
       end: '',
       fields: [],
       inputs: [{}],
     });
+  });
+
+  it('anchors no blank paragraph, splits CRLF captures at their own blank lines, and lines up long captures fast', () => {
+    const blank = planOf(captured({ a: 'X\n\n\n\nY', b: 'Z\n\n\n\nW' }));
+    expect(blank.told.filter((item) => item.kind === 'fixed')).toEqual([]);
+    const crlf = captured({ a: 'Same.\r\n\r\nA\r\n', b: 'Same.\r\n\r\nB\r\n' });
+    const split = planOf(crlf);
+    expect(split).toMatchObject({ join: '\r\n\r\n', end: '\r\n' });
+    expect(split.told[0]).toEqual({ kind: 'fixed', text: 'Same.' });
+    const made = roleOf(split, crlf);
+    crlf.forEach((capture, i) => expect(toldText(made, split.inputs[i]!)).toBe(capture.text));
+    const started = Date.now();
+    const long = captured({ a: `A${'\n'.repeat(200_000)}B\n`, b: `A${'\n'.repeat(200_000)}C\n` });
+    const plan = planOf(long);
+    expect(Date.now() - started).toBeLessThan(5000);
+    long.forEach((capture, i) => expect(toldText(roleOf(plan, long), plan.inputs[i]!)).toBe(capture.text));
+    const many = (word: string) =>
+      Array.from({ length: 1000 }, (_, i) => (i % 2 === 0 ? `Shared ${i}.` : `${word} ${i}.`)).join('\n\n');
+    expect(() => planOf(captured({ a: many('A'), b: many('B') }))).not.toThrow();
+    const apart = (word: string) => Array.from({ length: 2100 }, (_, i) => `${word} ${i}.`).join('\n\n');
+    expect(() => planOf(captured({ a: `Top.\n\n${apart('A')}`, b: `Top.\n\n${apart('B')}` }))).toThrow(
+      'two captures differ in 2100 and 2100 paragraphs: too many to line up',
+    );
+  });
+
+  it('names the role so it loads, makes its first fixed section the identity, and writes no unseen character', () => {
+    expect(exportName('default')).toBe('defaultRole');
+    expect(exportName('task')).toBe('taskRole');
+    expect(exportName('release-notes')).toBe('releaseNotes');
+    expect(quoted('a\u2028b\ufeff')).toBe("'a\\u2028b\\ufeff'");
+    const captures = captured({ a: 'X\n\nShared.\n', b: 'Y\n\nShared.\n' });
+    const source = sourceOf('new', planOf(captures), captures, '@kurvball/cast');
+    expect(source).toContain('export const newRole = role({');
+    expect(source).toContain("identity('Shared.'),");
+    expect(source).not.toContain('protocol');
   });
 
   it('tells every capture byte for byte, whatever its paragraphs, blank ones and line ends', () => {
@@ -186,5 +231,24 @@ describe('rolecast import', () => {
     writeFileSync(join(root, 'captures', 'empty.txt'), '\n\n');
     await refused(['other', 'captures/empty.txt'], 'holds no text');
     await refused(['other', 'captures/nowhere.txt'], "couldn't read the capture captures/nowhere.txt");
+    await refused(
+      ['other', 'captures/one-fix.txt', '--out', 'cast.config.mjs/x.ts'],
+      "couldn't make the folder",
+    );
+    await refused(
+      ['other', 'captures/one-fix.txt', 'captures/two-features.txt', '--from', 'nowhere-cast'],
+      "couldn't load the role from it, so it removed the file",
+    );
+    expect(existsSync(join(root, 'roles', 'other.ts'))).toBe(false);
+    writeFileSync(join(root, 'captures', '.txt'), 'Unnamed.\n');
+    const kept = await command(['import', 'default', 'captures/.txt', 'captures/one-fix.txt', '--json'], {
+      cwd: root,
+    });
+    expect(kept.code).toBe(0);
+    expect(JSON.parse(kept.out)).toMatchObject({
+      ok: true,
+      examples: [{ name: '.txt' }, { name: 'one-fix' }],
+    });
+    expect(readFileSync(join(root, 'roles', 'default.ts'), 'utf8')).toContain('export const defaultRole');
   });
 });
