@@ -173,6 +173,31 @@ describe('the changelog after changeset version', () => {
     expect(tidied).toContain(older);
   });
 
+  it('drops a block that starts an entry, and keeps the words after it as the entry', () => {
+    const text = [
+      '# Changelog',
+      '',
+      '## 1.1.0',
+      '',
+      '### Patch Changes',
+      '',
+      '- abc1234: ```announce',
+      '  cast: notes — shorter',
+      '  ```',
+      '- def5678: ```announce',
+      '  cast: greeter — friendlier',
+      '  ```',
+      '',
+      '  The greeter is friendlier.',
+      '',
+      'Every change a user would notice is written down here, newest first.',
+      '',
+    ].join('\n');
+    expect(changelogSection(tidyChangelog(text, '2026-12-04').text, '1.1.0')).toBe(
+      '### Patch Changes\n\n- The greeter is friendlier.',
+    );
+  });
+
   it('keeps a fence that never closes, and everything after it', () => {
     const text = [
       '# Changelog',

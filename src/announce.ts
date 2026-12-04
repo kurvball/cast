@@ -104,6 +104,7 @@ export function announcedIn(
   const prose: string[] = [];
   const entries: { text: string; line: number }[] = [];
   let open: Fence | null = null;
+  let openedAt = 0;
   for (let i = bodyStart(lines); i < lines.length; i += 1) {
     const line = lines[i]!.trim();
     if (open !== null) {
@@ -112,6 +113,7 @@ export function announcedIn(
       continue;
     }
     open = fenceOpens(line);
+    openedAt = i + 1;
     if (open === null) prose.push(line);
   }
   const first = prose.findIndex((line) => line !== '');
@@ -148,6 +150,13 @@ export function announcedIn(
       );
     else announced.push({ role, why, file, line: entry.line });
   }
+  if (open?.info === 'announce')
+    unreadable.push({
+      file,
+      line: openedAt,
+      text: lines[openedAt - 1]!.trim(),
+      says: 'The announce block that opens here never closes: end it with the same fence.',
+    });
   return { announced, unreadable };
 }
 

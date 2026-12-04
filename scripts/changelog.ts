@@ -29,6 +29,7 @@ function placed(lines: string[]): string[] {
 
 const COMMIT = /^- [0-9a-f]{7,40}: /;
 const ENDS_AN_ENTRY = /^(#{1,6} |- )/;
+const ENTRY = /^- (?:[0-9a-f]{7,40}: )?/;
 
 function blockEnd(lines: readonly string[], from: number, fence: Fence): number {
   for (let i = from + 1; i < lines.length; i += 1) {
@@ -54,12 +55,23 @@ function cleaned(lines: readonly string[]): string[] {
       out.push(line);
       continue;
     }
-    const fence = fenceOpens(line);
+    const entry = ENTRY.exec(line)?.[0] ?? '';
+    const fence = fenceOpens(line.slice(entry.length));
     const end = fence === null ? -1 : blockEnd(lines, i, fence);
     if (fence !== null && end !== -1) {
-      if (fence.info === 'announce') while (out.at(-1)?.trim() === '') out.pop();
-      else out.push(...lines.slice(i, end + 1));
-      i = end;
+      const next = lines.findIndex((later, at) => at > end && later.trim() !== '');
+      if (fence.info !== 'announce') {
+        out.push(line.replace(COMMIT, '- '), ...lines.slice(i + 1, end + 1));
+        i = end;
+      } else if (entry !== '' && next !== -1 && /^\s/.test(lines[next]!)) {
+        out.push(`- ${lines[next]!.trim()}`);
+        i = next;
+      } else if (entry !== '') {
+        i = next === -1 ? end : next - 1;
+      } else {
+        while (out.at(-1)?.trim() === '') out.pop();
+        i = end;
+      }
       continue;
     }
     out.push(/^\s+$/.test(line) ? '' : line.replace(COMMIT, '- '));

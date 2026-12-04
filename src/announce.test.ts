@@ -87,6 +87,17 @@ describe('a changeset’s announce block', () => {
         line: 14,
       },
     ]);
+    expect(announcedIn('A summary.\n\n```announce\ncast: notes\n', FILE)).toEqual({
+      announced: [{ role: 'notes', why: 'A summary.', file: FILE, line: 4 }],
+      unreadable: [
+        {
+          file: FILE,
+          line: 3,
+          text: '```announce',
+          says: 'The announce block that opens here never closes: end it with the same fence.',
+        },
+      ],
+    });
     expect(announcedIn('---\n---\n\nJust a summary.\n', FILE)).toEqual({ announced: [], unreadable: [] });
   });
 });
