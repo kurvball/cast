@@ -3,7 +3,7 @@ import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
 
-const site = process.env.DOCS_SITE || 'https://kurvball.github.io';
+const site = process.env.DOCS_SITE || 'https://cast.kurvball.ca';
 const base = (process.env.DOCS_BASE || '').replace(/\/+$/, '');
 
 const llmsTxt = starlightLlmsTxt({

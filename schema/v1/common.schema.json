@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kurvball.github.io/cast/schema/v1/common.schema.json",
+  "$id": "https://cast.kurvball.ca/schema/v1/common.schema.json",
   "title": "Cast v1: shared definitions",
   "description": "Definitions the other schemas share.",
   "x-added-in": "0.2.0",

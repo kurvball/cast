@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kurvball.github.io/cast/schema/v1/fake-script.schema.json",
+  "$id": "https://cast.kurvball.ca/schema/v1/fake-script.schema.json",
   "title": "A fake script",
   "description": "What the fake engine plays: tool calls, then an answer or a failure. Its start, step length and usage make the run record the same every time.",
   "x-added-in": "0.3.0",

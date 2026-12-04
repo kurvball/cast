@@ -15,7 +15,7 @@ own in `.changeset/`, so parallel pull requests never touch the same lines.
 - **A tag** `vX.Y.Z` on the commit that holds that version.
 - **A GitHub Release** for the tag, its notes the version's section of `CHANGELOG.md`, with the package's tarball
   (`kurvball-cast-X.Y.Z.tgz`, what `pnpm pack` makes) attached. Installing that tarball is how Cast is installed today.
-- **The docs** on GitHub Pages, at https://kurvball.github.io/cast/, built from the release's tag, once Pages is on.
+- **The docs** at https://cast.kurvball.ca, on GitHub Pages, built from the release's tag, once Pages is on.
 - **npm**: written, switched off; see [Switches](#switches).
 
 The private docs package, `cast-docs`, is never versioned or tagged (`ignore` in `.changeset/config.json`).
@@ -119,7 +119,8 @@ A changeset written by hand quotes the scoped name:
      new tag, which builds the docs from it and deploys them to GitHub Pages.
 
 Each step skips only itself when it is already done, so **a release that fails halfway is finished by re-running the
-Release workflow** on the Version Packages merge commit (Actions › Release › Re-run jobs).
+Release workflow** on the Version Packages merge commit (Actions › Release › Re-run jobs). If GitHub never started it (its events can
+lag when Actions is degraded), start it yourself: `gh workflow run release.yml --ref main`.
 
 To see what a release would do without doing it, from a checkout of the merged commit:
 
@@ -195,23 +196,29 @@ While npm is off, the release log warns `Failed to replace env in config: ${NODE
 
 ### The docs on GitHub Pages
 
-Pages needs a public repository, or GitHub Pro for a private one, so they wait for the public step. To switch them on:
+They go to https://cast.kurvball.ca, GitHub Pages under a custom domain. Pages needs a public repository, or GitHub
+Pro for a private one, so they wait for the public step. To switch them on:
 
 1. Turn Pages on with GitHub Actions as its source: `gh api -X POST repos/kurvball/cast/pages -f build_type=workflow`
    (or **Settings › Pages › Source: GitHub Actions**).
-2. Add the repository variable `DOCS_PAGES` = `true`.
-3. Deploy once without a release: `gh workflow run docs.yml`.
+2. Add the DNS `CNAME` record `cast` → `kurvball.github.io`, set `cast.kurvball.ca` in **Settings › Pages › Custom
+   domain**, and turn on **Enforce HTTPS**.
+3. Add the repository variable `DOCS_PAGES` = `true`.
+4. Deploy once without a release: `gh workflow run docs.yml`.
 
 `.github/workflows/docs.yml` deploys them. It builds the docs from a tag, a branch or a commit (its `ref` input; empty
-means the latest release), with the Pages address (`DOCS_SITE`) and path (`DOCS_BASE`, `/cast`), and deploys
-`docs/dist`. A release from `main` runs it with the new tag; a person can run it at any time from `main`
+means the latest release), with the Pages address (`DOCS_SITE`) and path (`DOCS_BASE`, empty at a domain's root), and
+deploys `docs/dist`. A release from `main` runs it with the new tag; a person can run it at any time from `main`
 (`gh workflow run docs.yml -f ref=v1.0.0`). It builds in one job and deploys in another; if the deploy fails, re-run
 the failed jobs only.
 
-Pages serves the site under `/cast/`, while the Markdown links from the root (`/concepts/roles/`).
-`docs/scripts/build.ts` moves every root link under the path once the site is built, then checks every internal link
-and asset of the built site: each must lead to a file, and each `#anchor` to an id on its page, or the build fails. CI
-builds the docs both ways, at `/` and under `/cast`.
+With its own domain, Pages serves the site at the root: `configure-pages` gives no path, and the deploy builds the
+site just as CI does, with Starlight's link validator on. The site also serves each JSON Schema at its `$id`,
+`https://cast.kurvball.ca/schema/v1/<name>.schema.json`. Without a domain, Pages serves the site under a path
+(`kurvball.github.io/cast/`). Then `DOCS_BASE` is that path, and `docs/scripts/build.ts` moves every root link under it
+once the site is built. Every docs build, with a path or without, then checks every internal link and asset of the
+built site: each must lead to a file, and each `#anchor` to an id on its page, or the build fails. CI builds the docs
+at the root, as Pages serves them.
 
 ## Repository settings the workflow needs
 
@@ -229,7 +236,7 @@ Cast is built to go public in place. The day it does, in this order:
 3. Add a ruleset on `main`: a pull request, the checks **Node 22**, **Node 24** and **No private project names**, merge
    commits only, no force-push or deletion. (GitHub refuses rulesets on a private repository on the org's plan.)
 4. Turn on private vulnerability reporting, Dependabot alerts and secret scanning.
-5. Turn on Pages and `DOCS_PAGES`, as above.
+5. Turn on Pages, its domain and `DOCS_PAGES`, as above.
 6. npm, when the owner decides, as above.
 
 ## Without the workflow

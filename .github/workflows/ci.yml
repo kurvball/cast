@@ -48,9 +48,5 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm smoke
-      - run: pnpm docs:build
-      - name: The docs under /cast, as GitHub Pages serves them
-        if: matrix.node == 24
+      - name: The docs, as GitHub Pages serves them
         run: pnpm docs:build
-        env:
-          DOCS_BASE: /cast

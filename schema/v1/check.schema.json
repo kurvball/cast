@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kurvball.github.io/cast/schema/v1/check.schema.json",
+  "$id": "https://cast.kurvball.ca/schema/v1/check.schema.json",
   "title": "rolecast check --json",
   "description": "Every role checked without a model: errors fail it (exit 1), warnings are listed.",
   "x-added-in": "0.3.0",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kurvball.github.io/cast/schema/v1/error.schema.json",
+  "$id": "https://cast.kurvball.ca/schema/v1/error.schema.json",
   "title": "A refusal",
   "description": "What any command prints with --json when it can't do what it was asked. It exits 2 when the command, the config or a role is wrong.",
   "x-added-in": "0.2.0",

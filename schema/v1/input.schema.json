@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kurvball.github.io/cast/schema/v1/input.schema.json",
+  "$id": "https://cast.kurvball.ca/schema/v1/input.schema.json",
   "title": "The file rolecast render --input reads",
   "description": "The role's input, and the render options per target.",
   "x-added-in": "0.2.0",

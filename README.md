@@ -4,7 +4,7 @@ Cast gives every agent one versioned definition of what it is told, and renders 
 it: the Claude Code CLI, the Messages API, or a fake engine for tests. It runs nothing itself: no agent loop, no model
 call, no tool, no budget.
 
-[Docs](https://kurvball.github.io/cast/) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
+[Docs](https://cast.kurvball.ca/) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
 [Changelog](CHANGELOG.md) · [AI policy](AI_POLICY.md)
 
 ## Status
@@ -34,7 +34,7 @@ const { body, hash } = render(greeter, { name: 'Grace' }, 'messages');
 ```
 
 `body` is the request a product sends to the Messages API, and `hash` says exactly which bytes it was.
-[Get started](https://kurvball.github.io/cast/get-started/) goes from an empty folder to a rendered role.
+[Get started](https://cast.kurvball.ca/get-started/) goes from an empty folder to a rendered role.
 
 ## Install
 

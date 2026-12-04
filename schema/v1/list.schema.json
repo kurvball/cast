@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kurvball.github.io/cast/schema/v1/list.schema.json",
+  "$id": "https://cast.kurvball.ca/schema/v1/list.schema.json",
   "title": "rolecast list --json",
   "description": "The project's roles, each with its version, hash and lock state.",
   "x-added-in": "0.2.0",

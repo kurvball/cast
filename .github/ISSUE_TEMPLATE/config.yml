@@ -7,7 +7,7 @@ contact_links:
     url: https://github.com/kurvball/cast/discussions/categories/ideas
     about: Ideas start in Discussions. An accepted idea becomes an issue.
   - name: Read the docs
-    url: https://kurvball.github.io/cast/
+    url: https://cast.kurvball.ca/
     about: How to write a role, render it, check it and fake it.
   - name: Report a security vulnerability
     url: https://github.com/kurvball/cast/security/policy
