@@ -88,6 +88,9 @@ every fixture, every branch taken both ways, before the builder goes. Start such
 the role it writes tells each of them byte for byte (shared paragraphs fixed, the rest `task.run` sections named
 `text1`…, each capture an example). Then rename its inputs and build those sections from real data.
 
+An agent skill's `SKILL.md` can be a role too: give it `native: { skill: { description } }` and render it with
+`--target skill`. `rolecast import` reads an existing `SKILL.md` that way, and the role gives it back byte for byte.
+
 ## 5. Test without a model
 
 ```bash

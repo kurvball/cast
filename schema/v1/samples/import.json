@@ -8,6 +8,7 @@
   },
   "file": "roles/release-notes.ts",
   "inConfig": true,
+  "skill": false,
   "sections": {
     "fixed": 4,
     "run": 2

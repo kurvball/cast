@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path';
 import { configAt, importModule, loadProject, roleFilesOf } from './config.ts';
 import { CastError } from './errors.ts';
-import { isRole, joined, writeTold, type Role } from './role.ts';
+import { isRole, joined, skillProblem, writeTold, type Role, type SkillNative } from './role.ts';
+import { frontmatterOf, renderSkill } from './targets/skill.ts';
 
 export interface Capture {
   readonly name: string;
@@ -27,6 +28,7 @@ export interface Imported {
   readonly role: { readonly id: string; readonly version: number; readonly hash: string };
   readonly file: string;
   readonly inConfig: boolean;
+  readonly skill: boolean;
   readonly sections: { readonly fixed: number; readonly run: number };
   readonly examples: readonly {
     readonly name: string;
@@ -211,7 +213,13 @@ const pascal = (id: string) =>
 
 export const exportName = (id: string): string => (TAKEN.has(camel(id)) ? `${camel(id)}Role` : camel(id));
 
-export function sourceOf(id: string, plan: Plan, captures: readonly Capture[], from: string): string {
+export function sourceOf(
+  id: string,
+  plan: Plan,
+  captures: readonly Capture[],
+  from: string,
+  skill: SkillNative | null = null,
+): string {
   const type = `${pascal(id)}Input`;
   const run = plan.fields.length > 0;
   const first = plan.told.findIndex((item) => item.kind === 'fixed');
@@ -235,6 +243,11 @@ export function sourceOf(id: string, plan: Plan, captures: readonly Capture[], f
   lines.push('  ],');
   if (plan.join !== '\n\n') lines.push(`  join: ${quoted(plan.join)},`);
   if (plan.end !== '') lines.push(`  end: ${quoted(plan.end)},`);
+  if (skill !== null) {
+    lines.push('  native: {', '    skill: {');
+    if (skill.name !== id) lines.push(`      name: ${quoted(skill.name!)},`);
+    lines.push(`      description: ${quoted(skill.description)},`, '    },', '  },');
+  }
   if (run) {
     lines.push('  examples: [');
     captures.forEach((capture, i) => {
@@ -249,6 +262,32 @@ export function sourceOf(id: string, plan: Plan, captures: readonly Capture[], f
   }
   lines.push('});', '');
   return lines.join('\n');
+}
+
+const FRONTMATTER = /^---\nname: ([^\n]*)\ndescription: ([^\n]*)\n---\n\n/;
+
+function scalar(raw: string): string | null {
+  if (!raw.startsWith('"')) return raw;
+  try {
+    const value: unknown = JSON.parse(raw);
+    return typeof value === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function skillOf(captures: readonly Capture[]): { skill: SkillNative; bodies: Capture[] } | null {
+  const heads = captures.map((capture) => FRONTMATTER.exec(capture.text));
+  const first = heads[0];
+  if (first === undefined || first === null || heads.some((head) => head?.[0] !== first[0])) return null;
+  const name = scalar(first[1]!);
+  const description = scalar(first[2]!);
+  if (name === null || description === null || `${frontmatterOf(name, description)}\n` !== first[0])
+    return null;
+  if (skillProblem({ name, description }) !== null) return null;
+  const bodies = captures.map((capture) => ({ ...capture, text: capture.text.slice(first[0].length) }));
+  if (bodies.some((body) => /^[\r\n]*$/.test(body.text))) return null;
+  return { skill: { name, description }, bodies };
 }
 
 export const toldText = <I>(role: Role<I>, input: I): string =>
@@ -311,7 +350,9 @@ export async function importRole(
     if (taken !== undefined)
       throw new CastError('usage', `A role already has the id "${id}", in ${taken.file}.`);
   }
-  const captures = capturesFrom(cwd, files);
+  const read = capturesFrom(cwd, files);
+  const found = skillOf(read);
+  const captures = found?.bodies ?? read;
   const plan = planOf(captures);
   const shown = path.relative(cwd, file) || file;
   let made: string | undefined;
@@ -321,7 +362,7 @@ export async function importRole(
     throw new CastError('import', `Cast couldn't make the folder for ${shown}: ${(error as Error).message}`);
   }
   try {
-    writeFileSync(file, sourceOf(id, plan, captures, from), { flag: 'wx' });
+    writeFileSync(file, sourceOf(id, plan, captures, from, found?.skill ?? null), { flag: 'wx' });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST')
       throw new CastError('usage', `${shown} is already there: Cast writes a new role, never over a file.`);
@@ -340,12 +381,14 @@ export async function importRole(
       `Cast wrote ${shown} and couldn't load the role from it, so it removed the file: ${(error as Error).message}`,
     );
   }
-  const examples = captures.map((capture, i) => ({
+  const role = written;
+  const inputOf = (i: number) => (plan.fields.length === 0 ? undefined : role.examples[i]!.input);
+  const examples = read.map((capture, i) => ({
     name: capture.name,
     capture: capture.file,
     bytes: Buffer.byteLength(capture.text),
     same:
-      toldText(written, plan.fields.length === 0 ? undefined : written.examples[i]!.input) === capture.text,
+      (found === null ? toldText(role, inputOf(i)) : renderSkill(role, inputOf(i)).skill) === capture.text,
   }));
   return {
     v: 1,
@@ -353,6 +396,7 @@ export async function importRole(
     role: { id, version: written.version, hash: written.hash },
     file: path.relative(configured.root, file).split(path.sep).join('/'),
     inConfig: roleFilesOf(configured).includes(path.resolve(file)),
+    skill: found !== null,
     sections: {
       fixed: plan.told.filter((item) => item.kind === 'fixed').length,
       run: plan.fields.length,

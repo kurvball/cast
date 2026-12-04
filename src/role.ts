@@ -59,9 +59,15 @@ export interface ClaudeCodeNative {
   readonly disallowedTools?: readonly string[];
 }
 
+export interface SkillNative {
+  readonly name?: string;
+  readonly description: string;
+}
+
 export interface Native {
   readonly 'claude-code'?: ClaudeCodeNative;
   readonly messages?: JsonObject;
+  readonly skill?: SkillNative;
 }
 
 export interface Example<I> {
@@ -115,6 +121,7 @@ interface Item {
 
 const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const TOOL_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
+const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function section<I>(
   part: Part,
@@ -247,6 +254,23 @@ export function writeTold<I>(played: Role<I>, input: I): Writing {
 export const joined = (texts: readonly (string | null)[], join: string): string =>
   texts.filter((text): text is string => text !== null).join(join);
 
+export function skillProblem(skill: unknown): string | null {
+  if (!isObject(skill)) return 'its native skill options are {name?, description}.';
+  const extra = Object.keys(skill).find((key) => key !== 'name' && key !== 'description');
+  if (extra !== undefined) return `its native skill options have no \`${extra}\`: name, description.`;
+  const { name, description } = skill;
+  if (name !== undefined && (typeof name !== 'string' || !SKILL_NAME.test(name) || name.length > 64))
+    return 'its skill name is lowercase words joined by hyphens, at most 64 characters, such as "release-notes".';
+  if (
+    typeof description !== 'string' ||
+    description.trim() === '' ||
+    description.length > 1024 ||
+    /[\r\n]/.test(description)
+  )
+    return 'its skill description is one line of at most 1024 characters, saying when to use it.';
+  return null;
+}
+
 function refuse(id: string, says: string): never {
   throw new CastError('role', `Role ${id}: ${says}`);
 }
@@ -377,6 +401,9 @@ function checkSpec<I>(spec: RoleSpec<I>): void {
   ) {
     refuse(id, 'its native options are an object per target, such as {messages: {inference_geo: "us"}}.');
   }
+  const skill = isObject(spec.native) ? spec.native.skill : undefined;
+  const problem = skill === undefined ? null : skillProblem(skill);
+  if (problem !== null) refuse(id, problem);
   const seenExamples = new Set<string>();
   for (const example of spec.examples ?? []) {
     if (!isObject(example) || typeof example.name !== 'string') refuse(id, 'each example is {name, input}.');

@@ -1,0 +1,64 @@
+---
+title: Render a role as an agent skill
+description: Keep an agent skill's SKILL.md as a Cast role, render it with the skill target, and start from a SKILL.md you already have.
+type: guides
+sidebar:
+  order: 4
+---
+
+import { Code } from '@astrojs/starlight/components';
+import notesRole from '../../../../samples/guides/skill/roles/release-notes.ts?raw';
+import notesSkill from '../../../../samples/guides/skill/SKILL.md?raw';
+
+An agent skill is a `SKILL.md`: a frontmatter with its name and when to use it, then what the agent reads when it does.
+The `skill` target renders a role as that file, so the skill gets what every role gets: one versioned definition, a
+hash, `rolecast check`, and a gate that sees each change to it.
+
+1. Give the role `native.skill` with its `description`: when an agent should use the skill, on one line. Its `name` is
+   the role's id unless you give one.
+2. Run `rolecast render <role> --target skill` and write what it prints to the skill's `SKILL.md`.
+3. At your gate, render it again and compare, so the file never drifts from the role.
+
+The following role is a made-up app's release-notes skill:
+
+<Code code={notesRole} lang="ts" title="roles/release-notes.ts" />
+
+The following run renders it:
+
+<Code
+  code={`$ pnpm exec rolecast render release-notes --target skill > skill/release-notes/SKILL.md\n$ cat skill/release-notes/SKILL.md\n${notesSkill}`}
+  lang="console"
+  title="Terminal"
+/>
+
+- The frontmatter holds `name` and `description`, and nothing else. A value is written plain when YAML reads it as the
+  same text, and in double quotes when it might not: one that holds `: ` or ` #`, starts with a digit, a backtick or
+  another mark YAML reads, or reads as `true`, `no` or `null`. Inside quotes, a character YAML can't hold as it is
+  becomes a `\u` escape.
+- A blank line follows the frontmatter, then what the role tells its agent: its sections joined, and its `end`.
+- A name is lowercase words joined by hyphens, at most 64 characters. A description is one line of at most 1024.
+  `role()` refuses others, and a role with no `native.skill` refuses the `skill` target.
+- `--json` prints the rendering with `name`, `description` and `skill`, the file's exact text. Its `hash` is the
+  SHA-256 of that text's bytes, the same as `sha256sum` gives for the file.
+
+To keep the file and the role together, compare them in a test or a CI step:
+
+```sh title="Terminal"
+pnpm exec rolecast render release-notes --target skill | cmp - skill/release-notes/SKILL.md
+```
+
+## Start from a SKILL.md you have
+
+`rolecast import` reads a skill file as a skill when its frontmatter is one the `skill` target writes back the same:
+`name`, then `description`, each written as Cast writes it, with LF line ends, then a blank line. The role it writes
+carries them as `native.skill`, and its sections hold the rest. It checks the rendering with the `skill` target, so the
+role gives back the file byte for byte. In a project that doesn't have the role yet:
+
+```sh title="Terminal"
+pnpm exec rolecast import release-notes skill/release-notes/SKILL.md
+pnpm exec rolecast render release-notes --target skill | cmp - skill/release-notes/SKILL.md
+```
+
+Any other frontmatter, such as one with `allowed-tools` or a value quoted another way, stays part of the text, and
+import says so: the role renders it back with the `claude-code` target, not as a skill.
+[Import a role from what agents were told](/guides/import/) says what else import decides.

@@ -220,6 +220,41 @@ describe('rolecast import', () => {
     expect(human.out).toContain("The config's roles don't include elsewhere/brief.ts");
   });
 
+  it('reads a skill file, Cast’s own, into a role that renders it back byte for byte as a skill', async () => {
+    const root = project('skills');
+    const own = readFileSync(fileURLToPath(new URL('../skill/cast/SKILL.md', import.meta.url)), 'utf8');
+    writeFileSync(join(root, 'captures', 'SKILL.md'), own);
+    const said = await command(['import', 'cast-skill', 'captures/SKILL.md', '--json'], { cwd: root });
+    expect(said.code).toBe(0);
+    expect(JSON.parse(said.out)).toMatchObject({ ok: true, skill: true, sections: { run: 0 } });
+    expect(readFileSync(join(root, 'roles', 'cast-skill.ts'), 'utf8')).toContain("      name: 'cast',");
+    const rendered = await command(['render', 'cast-skill', '--target', 'skill'], { cwd: root });
+    expect(rendered).toMatchObject({ code: 0, out: own });
+    const head = '---\nname: notes\ndescription: Use for notes.\n---\n\n';
+    writeFileSync(join(root, 'captures', 'short.md'), `${head}# Notes\n\nShort.\n`);
+    writeFileSync(join(root, 'captures', 'long.md'), `${head}# Notes\n\nLong, longer.\n`);
+    const two = await command(['import', 'notes', 'captures/short.md', 'captures/long.md'], { cwd: root });
+    expect(two.out).toContain('rolecast render notes --target skill gives each back');
+    const back = await command(['render', 'notes', '--target', 'skill', '--example', 'long'], { cwd: root });
+    expect(back.out).toBe(`${head}# Notes\n\nLong, longer.\n`);
+    writeFileSync(join(root, 'captures', 'other.md'), '---\nname: notes\nlicense: MIT\n---\n\nBody.\n');
+    const plain = await command(['import', 'other', 'captures/other.md', '--json'], { cwd: root });
+    expect(JSON.parse(plain.out)).toMatchObject({ ok: true, skill: false });
+    writeFileSync(
+      join(root, 'captures', 'broken.md'),
+      '---\nname: broken\ndescription: "line one\\nline two"\n---\n\nBody.\n',
+    );
+    const kept = await command(['import', 'broken', 'captures/broken.md'], { cwd: root });
+    expect(kept.code).toBe(0);
+    expect(kept.out).toContain("open with --- and aren't read as skill files");
+    writeFileSync(
+      join(root, 'captures', 'marked.md'),
+      '\ufeff---\nname: marked\ndescription: Use.\n---\n\nBody.\n',
+    );
+    const marked = await command(['import', 'marked', 'captures/marked.md'], { cwd: root });
+    expect(marked.out).toContain("aren't read as skill files");
+  });
+
   it('refuses a bad id, no capture, a file already there, a taken id, two captures of one name, and text that is not UTF-8', async () => {
     const root = project('refusals');
     const refused = async (args: string[], says: string) =>

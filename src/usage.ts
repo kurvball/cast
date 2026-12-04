@@ -55,14 +55,14 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     name: 'render',
     synopsis:
-      'rolecast render <role> --target <claude-code|messages|fake|agent-sdk> [--input <file> | --example <name>] [--json]',
-    says: 'Renders a role for one engine, and sends nothing. Without --json it prints the first message for claude-code, the prompt for agent-sdk, and the request body for messages.',
+      'rolecast render <role> --target <claude-code|messages|fake|agent-sdk|skill> [--input <file> | --example <name>] [--json]',
+    says: 'Renders a role for one engine, and sends nothing. Without --json it prints the first message for claude-code, the prompt for agent-sdk, the request body for messages, and the SKILL.md for skill.',
     exits: '0, or 2 when the role, the input or the options are wrong.',
     since: '0.2.0',
     options: [
       {
         flag: '--target',
-        value: '<claude-code|messages|fake|agent-sdk>',
+        value: '<claude-code|messages|fake|agent-sdk|skill>',
         says: 'The engine to render for.',
         since: '0.2.0',
         values: [
@@ -70,6 +70,7 @@ export const COMMANDS: readonly CommandSpec[] = [
           { value: 'claude-code', since: '0.3.0' },
           { value: 'fake', since: '0.3.0' },
           { value: 'agent-sdk', since: '1.2.0' },
+          { value: 'skill', since: 'unreleased' },
         ],
       },
       ...INPUT_OPTIONS,

@@ -14,6 +14,10 @@ cpSync(
     recursive: true,
   },
 );
+writeFileSync(
+  path.join(into, 'package.json'),
+  JSON.stringify({ name: 'import-fixture', private: true, type: 'module' }),
+);
 writeFileSync(path.join(into, 'cast.config.mjs'), "export default { roles: ['roles/*.ts'] };\n");
 writeFileSync(
   path.join(cast, 'package.json'),
