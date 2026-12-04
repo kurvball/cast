@@ -208,14 +208,14 @@ async function importCommand(
   );
   const opens = (file: string) => {
     try {
-      return /^---\r?\n/.test(readFileSync(path.resolve(cwd, file), 'utf8'));
+      return /^\ufeff?---\r?\n/.test(readFileSync(path.resolve(cwd, file), 'utf8'));
     } catch {
       return false;
     }
   };
   if (!imported.skill && files.length > 0 && files.every(opens))
     lines.push(
-      "Its captures open with a frontmatter the skill target wouldn't write the same (name then description, each as Cast writes it, LF line ends), so it stays part of the text.",
+      "Its captures open with --- and aren't read as skill files, so that stays part of the text: a skill file has one shared frontmatter, a valid name then description, each as Cast writes it, with LF line ends.",
     );
   if (imported.skill)
     lines.push(

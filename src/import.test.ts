@@ -246,7 +246,13 @@ describe('rolecast import', () => {
     );
     const kept = await command(['import', 'broken', 'captures/broken.md'], { cwd: root });
     expect(kept.code).toBe(0);
-    expect(kept.out).toContain("open with a frontmatter the skill target wouldn't write the same");
+    expect(kept.out).toContain("open with --- and aren't read as skill files");
+    writeFileSync(
+      join(root, 'captures', 'marked.md'),
+      '\ufeff---\nname: marked\ndescription: Use.\n---\n\nBody.\n',
+    );
+    const marked = await command(['import', 'marked', 'captures/marked.md'], { cwd: root });
+    expect(marked.out).toContain("aren't read as skill files");
   });
 
   it('refuses a bad id, no capture, a file already there, a taken id, two captures of one name, and text that is not UTF-8', async () => {
