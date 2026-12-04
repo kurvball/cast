@@ -110,7 +110,19 @@ export function commitsIn(root: string, range: string[]): Text[] {
   return hashes.flatMap((hash) => {
     const short = hash.slice(0, 7);
     const message = git(root, ['log', '-1', '--format=%B', hash]);
-    const patch = git(root, ['show', '--format=', '--unified=0', '--no-color', '--no-ext-diff', '-M', hash]);
+    const patch = git(root, [
+      '-c',
+      'core.quotePath=false',
+      'show',
+      '-m',
+      '--first-parent',
+      '--format=',
+      '--unified=0',
+      '--no-color',
+      '--no-ext-diff',
+      '-M',
+      hash,
+    ]);
     const texts: Text[] = [{ where: `commit ${short} message`, text: message }];
     let file = '';
     for (const line of patch.split('\n')) {
@@ -134,8 +146,9 @@ export function rangeOf(
   ref?: string,
 ): string[] {
   if (!to || NO_COMMIT.test(to)) return [];
-  if (from && !NO_COMMIT.test(from) && succeeds(root, ['merge-base', '--is-ancestor', from, to]))
+  if (from && !NO_COMMIT.test(from) && succeeds(root, ['cat-file', '-e', `${from}^{commit}`])) {
     return [`${from}..${to}`];
+  }
   const others = git(root, ['for-each-ref', '--format=%(refname)', 'refs/remotes/origin'])
     .split('\n')
     .filter((name) => name !== '' && !name.endsWith('/HEAD') && name !== `refs/remotes/origin/${ref ?? ''}`);
@@ -147,11 +160,17 @@ function eventTexts(options: Guard): Text[] {
   const event = JSON.parse(readFileSync(options.eventPath, 'utf8')) as GitHubEvent;
   const pr = event.pull_request;
   if (pr) {
+    const commits = commitsIn(options.root, rangeOf(options.root, pr.base?.sha, pr.head?.sha, pr.head?.ref));
+    if (!commits.some((text) => text.where.endsWith(' message'))) {
+      throw new Error(
+        "The pull request's commits couldn't be read: its range from the base to the head held none.",
+      );
+    }
     return [
       { where: 'pull request title', text: pr.title ?? '' },
       { where: 'pull request body', text: pr.body ?? '' },
       { where: 'branch name', text: pr.head?.ref ?? '' },
-      ...commitsIn(options.root, rangeOf(options.root, pr.base?.sha, pr.head?.sha)),
+      ...commits,
     ];
   }
   if (event.after) {
@@ -165,8 +184,10 @@ function eventTexts(options: Guard): Text[] {
 function verdict(texts: Text[], what: string, reserved: ReadonlySet<string>): Said {
   if (texts.length === 0) return { code: 0, out: `Nothing to check: ${what} holds no text.\n`, err: '' };
   const found = texts.flatMap((text) => placesIn(text, reserved));
-  if (found.length === 0)
-    return { code: 0, out: `No reserved names in ${texts.length} texts: ${what}.\n`, err: '' };
+  const commits = texts.filter((text) => text.where.endsWith(' message')).length;
+  const counted =
+    commits > 0 ? `${texts.length} texts, from ${commits} commits and more` : `${texts.length} texts`;
+  if (found.length === 0) return { code: 0, out: `No reserved names in ${counted}: ${what}.\n`, err: '' };
   const lines = found.map((place) => `${place} uses a name reserved for a private project.`);
   const advice = 'Reword each with a neutral name. AGENTS.md says why some names are reserved.';
   return { code: 1, out: '', err: `${[...lines, '', advice].join('\n')}\n` };

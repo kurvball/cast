@@ -31,5 +31,7 @@ describe('Ashlar at zero', () => {
       'ashlar.config.ts': "export default { include: ['src'], baseline: 'kept.json' };",
     });
     expect(baselineProblems(named)).toEqual(['ashlar.config.ts names a baseline file.']);
+    const quoted = folder({ 'ashlar.config.ts': "export default { 'baseline': 'kept.json' };" });
+    expect(baselineProblems(quoted)).toEqual(['ashlar.config.ts names a baseline file.']);
   });
 });

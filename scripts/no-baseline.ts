@@ -5,7 +5,7 @@ export function baselineProblems(root: string): string[] {
   const problems: string[] = [];
   if (existsSync(`${root}/ashlar.baseline.json`)) problems.push('ashlar.baseline.json exists.');
   const config = `${root}/ashlar.config.ts`;
-  if (existsSync(config) && /\bbaseline\s*:/.test(readFileSync(config, 'utf8'))) {
+  if (existsSync(config) && /baseline/i.test(readFileSync(config, 'utf8'))) {
     problems.push('ashlar.config.ts names a baseline file.');
   }
   return problems;

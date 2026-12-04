@@ -87,6 +87,43 @@ describe('the private-names guard', () => {
     expect(said.err).toMatch(/commit [0-9a-f]{7} message:1:12/);
   });
 
+  it('reads a pull request’s commits when its base has moved ahead and its own branch is fetched', () => {
+    const { root, commit, git } = repository();
+    const start = commit({ 'a.md': 'clean\n' }, 'Start');
+    git('switch', '-q', '-c', 'topic');
+    const head = commit({ 'b.md': 'the quokka line\n' }, 'Work on the quokka');
+    git('update-ref', 'refs/remotes/origin/topic', head);
+    git('switch', '-q', 'main');
+    const base = commit({ 'c.md': 'clean\n' }, 'Main moves on');
+    git('update-ref', 'refs/remotes/origin/main', base);
+    expect(git('merge-base', base, head)).toBe(start);
+    const pull_request = {
+      title: 'Clean',
+      body: 'Clean',
+      head: { ref: 'topic', sha: head },
+      base: { sha: base },
+    };
+    const said = guard(['--event'], { root, reserved: RESERVED, eventPath: event(root, { pull_request }) });
+    expect(said.code).toBe(1);
+    expect(said.err).toMatch(/commit [0-9a-f]{7} message:1:13/);
+    expect(said.err).toMatch(/commit [0-9a-f]{7} adds to b\.md:1:5/);
+    const clean = guard(['--event'], { root, reserved: new Set(), eventPath: event(root, { pull_request }) });
+    expect(clean.out).toContain('from 1 commits');
+  });
+
+  it('fails a pull request whose commits it cannot read, rather than passing it', () => {
+    const { root, commit } = repository();
+    const head = commit({ 'a.md': 'clean\n' }, 'Start');
+    const pull_request = {
+      title: 'Clean',
+      body: 'Clean',
+      head: { ref: 'main', sha: head },
+      base: { sha: head },
+    };
+    const eventPath = event(root, { pull_request });
+    expect(() => guard(['--event'], { root, reserved: RESERVED, eventPath })).toThrow(/held none/);
+  });
+
   it('finds a word a commit added and a later commit removed, which the files no longer show', () => {
     const { root, commit } = repository();
     const base = commit({ 'a.md': 'clean\n' }, 'Start');
