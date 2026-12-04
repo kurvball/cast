@@ -11,6 +11,13 @@ export interface RenderOptions {
 
 export type Rendering = MessagesRendering;
 
+export function render<I>(
+  role: Role<I>,
+  input: I,
+  target: 'messages',
+  options?: RenderOptions,
+): MessagesRendering;
+export function render<I>(role: Role<I>, input: I, target: Target, options?: RenderOptions): Rendering;
 export function render<I>(role: Role<I>, input: I, target: Target, options: RenderOptions = {}): Rendering {
   if (target === 'messages') return renderMessages(role, input, options.messages);
   throw new CastError(

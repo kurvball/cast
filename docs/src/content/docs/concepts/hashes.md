@@ -3,14 +3,16 @@ title: Hashes and versions
 description: What each hash Cast computes covers, what it can't see, and how the lock ties a role's hash to its version.
 ---
 
-Every hash is SHA-256, in lowercase hex, over canonical JSON (keys sorted, no whitespace) or over a text's UTF-8 bytes.
+Every hash is SHA-256, in lowercase hex: over a text's UTF-8 bytes, over exact JSON bytes, or over canonical JSON (keys
+sorted by UTF-16 code unit at every level, no whitespace). Canonical JSON refuses what JSON can't hold, such as a date
+or a function.
 
 ## Three hashes in every rendering
 
 - **The role's hash** says which definition rendered it.
 - **A hash per section** says which section's text changed.
-- **The rendering's hash** covers what the engine gets. For the Messages API it is the hash of the body's canonical
-  JSON, the same form a request ledger keeps.
+- **The rendering's hash** covers what the engine gets. For the Messages API it is the hash of the body's exact JSON
+  bytes, so even a change of key order shows.
 
 ## What the role's hash covers
 
@@ -19,7 +21,7 @@ by what it would say. So the role's hash covers:
 
 - its id, version, joins and ends;
 - its fixed text, each section's part, stability and name;
-- its tools, contract, defaults and native options;
+- its tools, contract, defaults and native options, in the order they were written;
 - the text each of its examples writes.
 
 That has a limit, said plainly: a word changed in a branch no example takes doesn't change the hash, and an example

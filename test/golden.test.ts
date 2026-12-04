@@ -9,7 +9,11 @@ const WRITE = process.env.CAST_WRITE_GOLDEN === '1';
 
 function golden(name: string, text: string): void {
   const file = `${GOLDEN}${name}`;
-  if (WRITE || !existsSync(file)) writeFileSync(file, text);
+  if (WRITE) writeFileSync(file, text);
+  expect(
+    existsSync(file),
+    `${name} has no golden file. Write it on purpose: CAST_WRITE_GOLDEN=1 pnpm test.`,
+  ).toBe(true);
   expect(
     text,
     `${name} changed. If on purpose, run CAST_WRITE_GOLDEN=1 pnpm test and say so in the changeset.`,

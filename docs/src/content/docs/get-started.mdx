@@ -79,7 +79,7 @@ $ pnpm exec rolecast render greeter --target messages
 `render` sends nothing: it prints the request body your product sends. The fixed sections went to `system` and the
 per-run one to the user turn. `--json` adds the role's hash, a hash per section, and the request without its settings.
 The hash in the list is the role's; change one word, in a fixed section or in what a function writes for an example,
-and it changes.
+and it changes. The list says `new` until a lock file holds the role; `rolecast check --lock` writes it, from 0.3.0.
 
 In your product, render the same role in code:
 

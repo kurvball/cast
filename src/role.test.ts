@@ -44,6 +44,43 @@ describe('a role', () => {
     );
   });
 
+  it('refuses what is not a section, a section name that looks like Cast’s, and a malformed contract or defaults', () => {
+    expect(() => role({ ...base(), told: [null as never] })).toThrow(/told\[0\] isn't a section or a group/);
+    expect(() => role({ ...base(), told: [rules('a', { name: 'rules.2' })] })).toThrow(
+      /looks like a name Cast gives/,
+    );
+    expect(() => role({ ...base(), contract: { endsWith: 'x', schema: {} } as never })).toThrow(
+      /contract is one of/,
+    );
+    expect(() => role({ ...base(), defaults: { maxTokens: 0 } })).toThrow(/maxTokens must be a whole number/);
+    expect(() => role({ ...base(), defaults: { thinking: 'enabled' as never } })).toThrow(
+      /thinking is "adaptive"/,
+    );
+    expect(() => role({ ...base(), defaults: { modle: 'x' } as never })).toThrow(/have no `modle`/);
+    expect(() => role({ ...base(), join: 1 as never })).toThrow(/`join` must be text/);
+    expect(() =>
+      role({ ...base(), examples: [{ name: 'when', input: { topic: 't', at: new Date(0) } as never }] }),
+    ).toThrow(/isn't JSON/);
+  });
+
+  it('names each use of a section by its place, even when one section is used twice', () => {
+    const shared = rules('Be brief.');
+    const twice = role({ ...base(), told: [shared, task.run((input: Input) => input.topic), shared] });
+    expect(writeTold(twice, { topic: 't' }).sections.map((section) => section.name)).toEqual([
+      'rules.1',
+      'task.1',
+      'rules.2',
+    ]);
+  });
+
+  it('freezes what it was given, so nothing changes after its hash', () => {
+    const defaults = { model: 'claude-haiku-5-5' };
+    const made = role({ ...base(), defaults });
+    defaults.model = 'changed';
+    expect(made.defaults.model).toBe('claude-haiku-5-5');
+    expect(Object.isFrozen(made.defaults)).toBe(true);
+  });
+
   it('says which section failed when its function throws or returns something other than text', () => {
     const throwing = {
       ...base(),
@@ -95,8 +132,15 @@ describe("a role's hash", () => {
     expect(role(changed).hash).not.toBe(role(base()).hash);
   });
 
-  it('changes with the version, a fixed word, a tool, the contract or the defaults', () => {
+  it('changes with the version, a fixed word, a tool, the contract, the defaults, or the order of a schema’s keys', () => {
     const hash = role(base()).hash;
+    const declared = tool({ name: 'save_note', description: 'Saves it.', inputSchema: { type: 'object' } });
+    expect(role({ ...base(), tools: [declared] }).hash).not.toBe(hash);
+    const schema = (first: boolean) =>
+      first ? { type: 'object', required: ['a'] } : { required: ['a'], type: 'object' };
+    expect(role({ ...base(), contract: { schema: schema(true) } }).hash).not.toBe(
+      role({ ...base(), contract: { schema: schema(false) } }).hash,
+    );
     expect(role({ ...base(), version: 2 }).hash).not.toBe(hash);
     expect(role({ ...base(), told: [identity('You write notes.'), ...base().told.slice(1)] }).hash).not.toBe(
       hash,

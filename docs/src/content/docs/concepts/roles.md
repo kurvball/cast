@@ -44,12 +44,12 @@ parts, such as a sentence restating the contract after the rules; Cast keeps tha
 - A function that returns `null` leaves its section out, with the separator before it.
 - `join` is the text between top-level sections (`\n\n` by default), and `end` the text after the last.
 - `group(join, [...])` nests sections with their own separator, such as lines joined by `\n` inside a message whose
-  blocks are joined by blank lines.
+  blocks are joined by blank lines. For the Messages API, a group holds sections of one placing: per-run, or not.
 - Cast never trims: a function returns exactly the text it means.
 
 ## Examples
 
-A role with a per-project or per-run section declares **examples**: named inputs. `rolecast render --example <name>`
+A role with a per-project or per-run section declares **examples**: named inputs, which must be JSON. `rolecast render --example <name>`
 renders one, the golden tests of a product can keep their renderings, and the role's hash covers what each example
 writes. [Hashes and versions](/concepts/hashes/) says why.
 

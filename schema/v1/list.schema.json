@@ -6,39 +6,57 @@
   "type": "object",
   "required": ["v", "roles"],
   "properties": {
-    "v": { "$ref": "common.schema.json#/$defs/v" },
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
     "roles": {
       "type": "array",
       "items": {
         "type": "object",
         "required": ["id", "version", "hash", "file", "lock", "parts", "tools", "contract", "examples"],
         "properties": {
-          "id": { "type": "string" },
-          "version": { "type": "integer", "minimum": 1 },
-          "hash": { "$ref": "common.schema.json#/$defs/hash" },
-          "file": { "description": "The role's module, from the config's folder.", "type": "string" },
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "hash": {
+            "$ref": "common.schema.json#/$defs/hash"
+          },
+          "file": {
+            "description": "The role's module, from the config's folder.",
+            "type": "string"
+          },
           "lock": {
-            "description": "locked: as the lock holds it. new: not in the lock. raised: a new version. unraised: the hash changed and the version didn't.",
-            "enum": ["locked", "new", "raised", "unraised"]
+            "description": "locked: as the lock holds it. new: not in the lock. raised: a newer version than the lock's. unraised: the hash changed and the version didn't. lowered: an older version than the lock's.",
+            "enum": ["locked", "new", "raised", "unraised", "lowered"]
           },
           "parts": {
             "description": "The parts its sections belong to, each once, in order.",
             "type": "array",
-            "items": { "$ref": "common.schema.json#/$defs/part" }
+            "items": {
+              "$ref": "common.schema.json#/$defs/part"
+            }
           },
           "tools": {
             "description": "The names of the tools it declares.",
             "type": "array",
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           },
           "contract": {
-            "description": "How it answers: final JSON, a tool it ends with, or nothing Cast checks.",
-            "enum": ["schema", "endsWith", "none"]
+            "description": "How it answers: final JSON (schema), a tool it ends with (tool), or nothing Cast checks (none).",
+            "enum": ["schema", "tool", "none"]
           },
           "examples": {
             "description": "The names of its examples.",
             "type": "array",
-            "items": { "type": "string" }
+            "items": {
+              "type": "string"
+            }
           }
         }
       }

@@ -24,6 +24,7 @@ describe('the lock', () => {
     expect(lockStateOf(lock, made(1, 'A changed'))).toBe('unraised');
     expect(lockStateOf(lock, made(2, 'A changed'))).toBe('raised');
     expect(lockStateOf({}, made(1, 'A'))).toBe('new');
+    expect(lockStateOf({ 'a-role': { version: 5, hash: made(1, 'A').hash } }, made(1, 'A'))).toBe('lowered');
   });
 
   it('reads no lock as empty, and refuses a file that isn’t one', () => {
@@ -31,5 +32,7 @@ describe('the lock', () => {
     const bad = join(folder, 'bad.json');
     writeFileSync(bad, '{"roles": {}}');
     expect(() => readLock(bad)).toThrow(/isn't a Cast lock/);
+    writeFileSync(bad, '{"v": 1, "roles": {"a-role": {"version": "one"}}}');
+    expect(() => readLock(bad)).toThrow(/holds "a-role" without a version and a hash/);
   });
 });

@@ -77,6 +77,7 @@ async function importModule(file: string): Promise<Record<string, unknown>> {
   try {
     return (await import(pathToFileURL(file).href)) as Record<string, unknown>;
   } catch (error) {
+    if (error instanceof CastError) throw error;
     const said = error instanceof Error ? error.message : String(error);
     const hint = /ERR_UNSUPPORTED|Unknown file extension|Cannot find module .*\.js'/.test(said)
       ? " If Node can't strip this module's TypeScript, run rolecast with your loader: NODE_OPTIONS='--import <loader>'."
@@ -105,16 +106,20 @@ export async function loadProject(cwd: string): Promise<Project> {
   if (files.length === 0)
     throw new CastError('config', `No module matches ${config.roles.join(', ')} in ${root}.`);
   const roles: Loaded[] = [];
-  const seen = new Map<string, string>();
+  const seen = new Map<string, Loaded>();
   for (const file of files) {
     const exports = await importModule(file);
-    for (const value of Object.values(exports)) {
+    for (const value of new Set(Object.values(exports))) {
       if (!isRole(value)) continue;
       const other = seen.get(value.id);
-      if (other !== undefined && other !== file)
-        throw new CastError('config', `Two roles have the id "${value.id}": in ${other} and ${file}.`);
-      if (other === undefined) roles.push({ role: value, file });
-      seen.set(value.id, file);
+      if (other !== undefined && other.role !== value) {
+        throw new CastError('config', `Two roles have the id "${value.id}": in ${other.file} and ${file}.`);
+      }
+      if (other === undefined) {
+        const entry = { role: value, file };
+        roles.push(entry);
+        seen.set(value.id, entry);
+      }
     }
   }
   return { root, configFile, config, roles, lockFile: path.resolve(root, config.lock ?? 'cast.lock.json') };

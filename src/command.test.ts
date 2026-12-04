@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ import { schemaValidator } from './schema.ts';
 import { VERSION } from './version.ts';
 
 const EXAMPLES = fileURLToPath(new URL('../examples/', import.meta.url));
+const SOURCE = fileURLToPath(new URL('./index.ts', import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), 'cast-command-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 const run = (...args: string[]) => command(args, { cwd: EXAMPLES });
@@ -98,6 +99,62 @@ describe('rolecast', () => {
     }
     const nowhere = await command(['list', '--json'], { cwd: scratch });
     expect(valid('error', nowhere.out)).toMatchObject({ error: { code: 'no_config' } });
+  });
+
+  it('refuses an input file its schema refuses, and a contract schema that does not compile, as JSON', async () => {
+    writeFileSync(
+      join(scratch, 'bad-input.json'),
+      JSON.stringify({ v: 1, input: {}, options: { messages: { model: 7 } } }),
+    );
+    const input = await command(
+      [
+        'render',
+        'idea-summary',
+        '--target',
+        'messages',
+        '--input',
+        join(scratch, 'bad-input.json'),
+        '--json',
+      ],
+      { cwd: EXAMPLES },
+    );
+    expect(input.code).toBe(2);
+    expect(valid('error', input.out)).toMatchObject({ error: { code: 'input' } });
+    const project = (name: string, extra: string) => {
+      const folder = join(scratch, name);
+      mkdirSync(join(folder, 'roles'), { recursive: true });
+      writeFileSync(join(folder, 'cast.config.mjs'), "export default { roles: ['roles/*.ts'] };\n");
+      writeFileSync(
+        join(folder, 'roles', 'broken.ts'),
+        [
+          `import { identity, role, task } from ${JSON.stringify(SOURCE)};`,
+          "export const broken = role({ id: 'broken', version: 1, told: [identity('I.'), task.run((i: { q: string }) => i.q)],",
+          "  contract: { schema: { type: 'strng' } }, examples: [{ name: 'q', input: { q: 'Q' } }] });",
+          extra,
+          '',
+        ].join('\n'),
+      );
+      writeFileSync(join(folder, 'answer.json'), '{}');
+      return folder;
+    };
+    const twins = project(
+      'twins',
+      "export const twin = role({ id: 'broken', version: 2, told: [identity('Other.')] });",
+    );
+    const twin = await command(['list', '--json'], { cwd: twins });
+    expect(valid('error', twin.out)).toMatchObject({
+      error: { code: 'config', says: expect.stringContaining('Two roles have the id "broken"') },
+    });
+    const broken = project('broken', '');
+    const compiled = await command(['validate', 'broken', 'answer.json', '--json'], { cwd: broken });
+    expect(valid('error', compiled.out)).toMatchObject({ error: { code: 'schema' } });
+  });
+
+  it('prints its usage for --help after any command', async () => {
+    expect(await run('render', '--help')).toMatchObject({
+      code: 0,
+      out: expect.stringContaining('Usage: rolecast'),
+    });
   });
 
   it('says what is wrong with a config, key by key', async () => {

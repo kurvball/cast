@@ -41,10 +41,19 @@ a few more. When a contract's schema uses them, give the schema to send as `prov
 contract: { schema: fullSchema, providerSchema: supportedSchema },
 ```
 
-## Caching
+## Groups, and what Cast won't render
 
-With `cache: true`, `system` becomes blocks: the fixed text, then the per-project text, each with
-`cache_control: {type: "ephemeral"}`. Per-run text never sits in a cached block.
+Each top-level item goes either to `system` or to the user turn. A `group` that mixes per-run sections with fixed or
+per-project ones is refused for the Messages API: split it into two top-level items.
+
+`native.messages` adds fields Cast doesn't render, such as `inference_geo`. It can't replace one Cast renders:
+`messages`, `system`, `thinking`, `output_config`, `tools`, `tool_choice`, `model` and `max_tokens` are refused there.
+Cast doesn't render `tool_choice` or cache breakpoints in this version.
+
+## The rendering's hash
+
+The rendering's `hash` is the SHA-256 of the body's exact JSON bytes, `JSON.stringify(body)`, as an SDK sends it. A
+change in key order, even inside a schema, changes it.
 
 ## Render options
 

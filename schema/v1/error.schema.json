@@ -6,18 +6,25 @@
   "type": "object",
   "required": ["v", "ok", "error"],
   "properties": {
-    "v": { "$ref": "common.schema.json#/$defs/v" },
-    "ok": { "const": false },
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "ok": {
+      "const": false
+    },
     "error": {
       "type": "object",
       "required": ["code", "says"],
       "properties": {
         "code": {
-          "description": "A stable word for the kind of refusal: usage, no_config, config, no_role, role, write, render, input, lock.",
+          "description": "A stable word for the kind of refusal: usage, no_config, config, no_role, role, write, render, input, lock, json, schema.",
           "type": "string",
           "pattern": "^[a-z][a-z_]*$"
         },
-        "says": { "description": "What went wrong and what to do, in plain words.", "type": "string" }
+        "says": {
+          "description": "What went wrong and what to do, in plain words.",
+          "type": "string"
+        }
       }
     }
   }

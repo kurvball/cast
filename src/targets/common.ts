@@ -1,5 +1,5 @@
 import type { JsonObject } from '../json.ts';
-import type { Role, Stability, Written } from '../role.ts';
+import type { Part, Role, Stability, Written } from '../role.ts';
 
 export interface RoleRef {
   readonly id: string;
@@ -9,7 +9,7 @@ export interface RoleRef {
 
 export interface SectionRef {
   readonly name: string;
-  readonly part: string;
+  readonly part: Part;
   readonly stability: Stability;
   readonly hash: string;
 }
@@ -23,5 +23,5 @@ export const roleRef = (role: Role<unknown>): RoleRef => ({
 export const sectionRefs = (sections: readonly Written[]): SectionRef[] =>
   sections.map(({ name, part, stability, hash }) => ({ name, part, stability, hash }));
 
-export const thinkingOf = (thinking: string | JsonObject | undefined): JsonObject | undefined =>
-  thinking === undefined ? undefined : typeof thinking === 'string' ? { type: thinking } : thinking;
+export const thinkingOf = (thinking: 'adaptive' | JsonObject | undefined): JsonObject | undefined =>
+  thinking === undefined ? undefined : thinking === 'adaptive' ? { type: 'adaptive' } : thinking;

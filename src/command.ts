@@ -8,6 +8,7 @@ import { lockStateOf, readLock } from './lock.ts';
 import { render, TARGETS, type RenderOptions, type Target } from './render.ts';
 import type { Role } from './role.ts';
 import { USAGE } from './usage.ts';
+import { schemaValidator } from './schema.ts';
 import { validate } from './validate.ts';
 import { VERSION } from './version.ts';
 
@@ -60,8 +61,15 @@ function inputFor(role: Role<unknown>, cwd: string, values: ReadonlyMap<string, 
   }
   if (file !== undefined) {
     const value = readJson(path.resolve(cwd, file), 'the input file');
-    if (!isObject(value) || value.v !== 1 || !('input' in value)) {
-      throw new CastError('input', `${file} must hold {"v": 1, "input": …}, and may add "options".`);
+    const valid = schemaValidator('input');
+    if (!valid(value) || !isObject(value)) {
+      const said = (valid.errors ?? [])
+        .map((error) => `${error.instancePath || 'the file'} ${error.message ?? ''}`)
+        .join('; ');
+      throw new CastError(
+        'input',
+        `${file} isn't an input file ({"v": 1, "input": …, "options": {…}}): ${said}.`,
+      );
     }
     return { input: value.input, options: (isObject(value.options) ? value.options : {}) as RenderOptions };
   }
@@ -79,7 +87,7 @@ async function list(project: Project, asJson: boolean): Promise<Said> {
     lock: lockStateOf(lock, role),
     parts: [...new Set(sectionParts(role))],
     tools: role.tools.map((declared) => declared.name),
-    contract: 'schema' in role.contract ? 'schema' : 'endsWith' in role.contract ? 'endsWith' : 'none',
+    contract: 'schema' in role.contract ? 'schema' : 'endsWith' in role.contract ? 'tool' : 'none',
     examples: role.examples.map((example) => example.name),
   }));
   if (asJson) return { code: 0, out: json({ v: 1, roles }), err: '' };
@@ -158,8 +166,10 @@ function refusal(error: CastError, asJson: boolean): Said {
 
 export async function command(args: readonly string[], context: Context): Promise<Said> {
   const [name, ...rest] = args;
-  if (name === undefined || name === 'help' || name === '--help' || name === '-h')
+  const help = ['help', '--help', '-h'];
+  if (name === undefined || help.includes(name) || rest.some((arg) => arg === '--help' || arg === '-h')) {
     return { code: 0, out: `${USAGE}\n`, err: '' };
+  }
   if (name === '--version' || name === '-v' || name === 'version')
     return { code: 0, out: `${VERSION}\n`, err: '' };
   const asJson = rest.includes('--json');

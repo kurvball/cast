@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { identity, knowledge, protocol, role, rules, task, tool } from '../role.ts';
+import { group, identity, knowledge, protocol, role, rules, task, tool } from '../role.ts';
 import { render } from '../render.ts';
-import { hashOf } from '../json.ts';
+import { sha256 } from '../json.ts';
 
 interface Input {
   question: string;
@@ -54,9 +54,8 @@ describe('the messages rendering', () => {
     );
   });
 
-  it('hashes the body the way a ledger does, over its canonical JSON', () => {
+  it('names the role and every section it wrote', () => {
     const rendering = render(answerer(), { question: 'Q' }, 'messages');
-    expect(rendering.hash).toBe(hashOf(rendering.body));
     expect(rendering.role).toEqual({ id: 'answerer', version: 1, hash: answerer().hash });
     expect(rendering.sections.map((section) => [section.name, section.stability])).toEqual([
       ['identity.1', 'fixed'],
@@ -84,20 +83,34 @@ describe('the messages rendering', () => {
     expect(prompt.body.output_config).toEqual({ effort: 'low' });
   });
 
-  it('caches the fixed and the per-project text as two blocks, fixed first', () => {
-    const cached = answerer({
-      cache: true,
+  it('puts a per-project section in system, after the fixed ones before it', () => {
+    const projectAware = answerer({
       told: [
         identity('Fixed one.'),
         knowledge.project((input: Input) => `Project: ${input.project ?? 'none'}`),
-        rules('Fixed two.'),
         task.run((input: Input) => input.question),
       ],
     });
-    expect(render(cached, { question: 'Q', project: 'P' }, 'messages').body.system).toEqual([
-      { cache_control: { type: 'ephemeral' }, text: 'Fixed one.\nFixed two.', type: 'text' },
-      { cache_control: { type: 'ephemeral' }, text: 'Project: P', type: 'text' },
-    ]);
+    expect(render(projectAware, { question: 'Q', project: 'P' }, 'messages').body.system).toBe(
+      'Fixed one.\nProject: P',
+    );
+  });
+
+  it('refuses a top-level group that mixes per-run and fixed sections, rather than moving fixed text into the user turn', () => {
+    const mixed = answerer({
+      told: [
+        identity('I.'),
+        group('\n', [rules('A fixed rule.'), task.run((input: Input) => input.question)]),
+      ],
+    });
+    expect(() => render(mixed, { question: 'Q' }, 'messages')).toThrow(
+      /mixes per-run sections with fixed or per-project ones/,
+    );
+  });
+
+  it('leaves system out when nothing fixed is written', () => {
+    const runOnly = answerer({ told: [task.run((input: Input) => input.question)] });
+    expect(Object.keys(render(runOnly, { question: 'Q' }, 'messages').body)).not.toContain('system');
   });
 
   it('declares tools as the API takes them, and lets render options win over the defaults', () => {
@@ -141,16 +154,58 @@ describe('the messages rendering', () => {
   it('refuses a rendering with no user turn, no model or no limit, and a native option that would replace a field', () => {
     expect(() =>
       render(answerer({ told: [identity('Only fixed.')], examples: [] }), { question: 'Q' }, 'messages'),
-    ).toThrow(/needs a per-run section/);
+    ).toThrow(/needs text for the user turn/);
     expect(() => render(answerer({ defaults: { maxTokens: 10 } }), { question: 'Q' }, 'messages')).toThrow(
       /needs a model/,
     );
     expect(() => render(answerer({ defaults: { model: 'm' } }), { question: 'Q' }, 'messages')).toThrow(
       /needs max_tokens/,
     );
-    expect(() =>
-      render(answerer({ native: { messages: { system: 'x' } } }), { question: 'Q' }, 'messages'),
-    ).toThrow(/would replace a field/);
+    for (const key of ['system', 'tool_choice', 'output_config', 'model', 'max_tokens']) {
+      expect(
+        () => render(answerer({ native: { messages: { [key]: 'x' } } }), { question: 'Q' }, 'messages'),
+        key,
+      ).toThrow(/is a field Cast renders itself/);
+    }
+    expect(() => render(answerer({ told: [task.run(() => '')] }), { question: 'Q' }, 'messages')).toThrow(
+      /needs text for the user turn/,
+    );
+  });
+
+  it('refuses render options of the wrong type', () => {
+    const options = (messages: unknown) => ({ messages }) as Parameters<typeof render>[3];
+    expect(() => render(answerer(), { question: 'Q' }, 'messages', options({ model: 7 }))).toThrow(
+      /model must be text/,
+    );
+    expect(() => render(answerer(), { question: 'Q' }, 'messages', options({ maxTokens: 0 }))).toThrow(
+      /maxTokens must be a whole number/,
+    );
+    expect(() => render(answerer(), { question: 'Q' }, 'messages', options({ mdoel: 'x' }))).toThrow(
+      /have no `mdoel`/,
+    );
+  });
+
+  it('takes thinking from the render options, over the defaults', () => {
+    const thinking = { type: 'adaptive', display: 'summarized' };
+    expect(
+      render(answerer(), { question: 'Q' }, 'messages', { messages: { thinking } }).body.thinking,
+    ).toEqual(thinking);
+  });
+
+  it('hashes the exact bytes of the body, so schema key order counts', () => {
+    const one = render(answerer(), { question: 'Q' }, 'messages');
+    expect(one.hash).toBe(sha256(JSON.stringify(one.body)));
+    const reordered = answerer({
+      contract: {
+        schema: {
+          required: ['answer'],
+          type: 'object',
+          properties: { answer: { type: 'string' } },
+          additionalProperties: false,
+        },
+      },
+    });
+    expect(render(reordered, { question: 'Q' }, 'messages').hash).not.toBe(one.hash);
   });
 
   it('gives the same bytes every time', () => {

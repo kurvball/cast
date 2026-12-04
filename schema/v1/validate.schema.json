@@ -6,9 +6,15 @@
   "type": "object",
   "required": ["v", "ok", "role", "failures"],
   "properties": {
-    "v": { "$ref": "common.schema.json#/$defs/v" },
-    "ok": { "type": "boolean" },
-    "role": { "$ref": "common.schema.json#/$defs/roleRef" },
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "role": {
+      "$ref": "common.schema.json#/$defs/roleRef"
+    },
     "failures": {
       "type": "array",
       "items": {
@@ -16,10 +22,14 @@
         "required": ["code", "says"],
         "properties": {
           "code": {
-            "description": "no_answer, not_json, schema, wrong_tool or unknown_tool.",
-            "enum": ["no_answer", "not_json", "schema", "wrong_tool", "unknown_tool"]
+            "description": "A stable word for the failure: no_answer, not_json, schema, wrong_tool, unknown_tool; later versions may add more.",
+            "type": "string",
+            "pattern": "^[a-z][a-z_]*$"
           },
-          "says": { "description": "What failed, in plain words.", "type": "string" },
+          "says": {
+            "description": "What failed, in plain words.",
+            "type": "string"
+          },
           "pointer": {
             "description": "The JSON pointer of the value that failed, for schema.",
             "type": "string"

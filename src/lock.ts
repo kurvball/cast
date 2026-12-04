@@ -10,7 +10,9 @@ export interface LockEntry {
 
 export type Lock = Readonly<Record<string, LockEntry>>;
 
-export type LockState = 'locked' | 'new' | 'raised' | 'unraised';
+export type LockState = 'locked' | 'new' | 'raised' | 'unraised' | 'lowered';
+
+const HASH = /^[0-9a-f]{64}$/;
 
 export function readLock(file: string): Lock {
   if (!existsSync(file)) return {};
@@ -26,14 +28,28 @@ export function readLock(file: string): Lock {
       `${file} isn't a Cast lock (v 1). Write it again with rolecast check --lock.`,
     );
   }
+  for (const [id, entry] of Object.entries(value.roles)) {
+    if (
+      !isObject(entry) ||
+      !Number.isInteger(entry.version) ||
+      typeof entry.hash !== 'string' ||
+      !HASH.test(entry.hash)
+    ) {
+      throw new CastError(
+        'lock',
+        `${file} holds "${id}" without a version and a hash. Write it again with rolecast check --lock.`,
+      );
+    }
+  }
   return value.roles as unknown as Lock;
 }
 
 export function lockStateOf(lock: Lock, role: Role<unknown>): LockState {
   const entry = lock[role.id];
   if (!entry) return 'new';
-  if (entry.hash === role.hash) return entry.version === role.version ? 'locked' : 'raised';
-  return entry.version === role.version ? 'unraised' : 'raised';
+  if (role.version < entry.version) return 'lowered';
+  if (role.version > entry.version) return 'raised';
+  return entry.hash === role.hash ? 'locked' : 'unraised';
 }
 
 export function lockText(roles: readonly Role<unknown>[]): string {

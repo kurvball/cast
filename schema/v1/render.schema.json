@@ -6,17 +6,26 @@
   "type": "object",
   "required": ["v", "target", "role", "hash", "sections"],
   "properties": {
-    "v": { "$ref": "common.schema.json#/$defs/v" },
-    "target": { "description": "The engine it is for.", "enum": ["messages"] },
-    "role": { "$ref": "common.schema.json#/$defs/roleRef" },
+    "v": {
+      "$ref": "common.schema.json#/$defs/v"
+    },
+    "target": {
+      "description": "The engine it is for: messages from 0.2.0; claude-code and fake from 0.3.0.",
+      "enum": ["claude-code", "messages", "fake"]
+    },
+    "role": {
+      "$ref": "common.schema.json#/$defs/roleRef"
+    },
     "hash": {
-      "description": "The hash of what the engine gets: for messages, the canonical JSON of the body.",
+      "description": "The hash of what the engine gets. For messages, the SHA-256 of the body's exact JSON bytes.",
       "$ref": "common.schema.json#/$defs/hash"
     },
     "sections": {
       "description": "Every section written, in order.",
       "type": "array",
-      "items": { "$ref": "common.schema.json#/$defs/sectionRef" }
+      "items": {
+        "$ref": "common.schema.json#/$defs/sectionRef"
+      }
     },
     "request": {
       "description": "messages: the request without its settings (messages, system, thinking, output_config, tools).",
@@ -31,8 +40,16 @@
   },
   "allOf": [
     {
-      "if": { "properties": { "target": { "const": "messages" } } },
-      "then": { "required": ["request", "body"] }
+      "if": {
+        "properties": {
+          "target": {
+            "const": "messages"
+          }
+        }
+      },
+      "then": {
+        "required": ["request", "body"]
+      }
     }
   ]
 }

@@ -1,9 +1,10 @@
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
+import { CastError } from './errors.ts';
 import { isObject, type JsonObject } from './json.ts';
 import type { Role } from './role.ts';
 import { roleRef, type RoleRef } from './targets/common.ts';
 
-export type FailureCode = 'no_answer' | 'not_json' | 'schema' | 'wrong_tool' | 'unknown_tool';
+export type FailureCode = 'no_answer' | 'not_json' | 'schema' | 'wrong_tool' | 'unknown_tool' | (string & {});
 
 export interface Failure {
   readonly code: FailureCode;
@@ -21,10 +22,14 @@ export interface Validation {
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const compiled = new WeakMap<object, ValidateFunction>();
 
-function validatorOf(schema: JsonObject): ValidateFunction {
+function validatorOf(schema: JsonObject, owner: string): ValidateFunction {
   let validator = compiled.get(schema);
   if (!validator) {
-    validator = ajv.compile(schema);
+    try {
+      validator = ajv.compile(schema);
+    } catch (error) {
+      throw new CastError('schema', `${owner}'s schema doesn't compile: ${(error as Error).message}`);
+    }
     compiled.set(schema, validator);
   }
   return validator;
@@ -33,8 +38,8 @@ function validatorOf(schema: JsonObject): ValidateFunction {
 const said = (error: ErrorObject): string =>
   `${error.instancePath || 'the answer'} ${error.message ?? 'is not allowed'}`;
 
-export function schemaFailures(schema: JsonObject, value: unknown): Failure[] {
-  const validator = validatorOf(schema);
+export function schemaFailures(schema: JsonObject, value: unknown, owner = 'A'): Failure[] {
+  const validator = validatorOf(schema, owner);
   if (validator(value)) return [];
   return (validator.errors ?? []).map((error) => ({
     code: 'schema',
@@ -60,7 +65,7 @@ function failuresOf(role: Role<unknown>, answer: unknown): Failure[] {
   const got = parsed(answer);
   if ('code' in got) return 'none' in contract && got.code === 'not_json' ? [] : [got];
   if ('none' in contract) return [];
-  if ('schema' in contract) return schemaFailures(contract.schema, got.value);
+  if ('schema' in contract) return schemaFailures(contract.schema, got.value, `Role ${role.id}'s contract`);
   const call = got.value;
   if (!isObject(call) || typeof call.tool !== 'string' || !('input' in call)) {
     return [
@@ -86,7 +91,7 @@ function failuresOf(role: Role<unknown>, answer: unknown): Failure[] {
         says: `The role doesn't declare "${contract.endsWith}", the tool its contract ends with.`,
       },
     ];
-  return schemaFailures(declared.inputSchema, call.input);
+  return schemaFailures(declared.inputSchema, call.input, `Role ${role.id}'s tool ${declared.name}`);
 }
 
 export function validate<I>(role: Role<I>, answer: unknown): Validation {

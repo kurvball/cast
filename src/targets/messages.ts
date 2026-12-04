@@ -1,5 +1,5 @@
 import { CastError } from '../errors.ts';
-import { hashOf, type JsonObject, type JsonValue } from '../json.ts';
+import { isObject, sha256, type JsonObject, type JsonValue } from '../json.ts';
 import { joined, writeTold, type Role } from '../role.ts';
 import { roleRef, sectionRefs, thinkingOf, type RoleRef, type SectionRef } from './common.ts';
 
@@ -7,6 +7,7 @@ export interface MessagesOptions {
   model?: string;
   effort?: string;
   maxTokens?: number;
+  thinking?: 'adaptive' | JsonObject;
 }
 
 export interface MessagesRendering {
@@ -19,36 +20,46 @@ export interface MessagesRendering {
   readonly body: JsonObject;
 }
 
-const EPHEMERAL = { type: 'ephemeral' };
+export const RESERVED_KEYS = [
+  'messages',
+  'system',
+  'thinking',
+  'output_config',
+  'tools',
+  'tool_choice',
+  'model',
+  'max_tokens',
+] as const;
 
-function textBlock(text: string, cached: boolean): JsonObject {
-  return cached ? { cache_control: { ...EPHEMERAL }, text, type: 'text' } : { text, type: 'text' };
-}
-
-function systemOf(role: Role<unknown>, items: ReturnType<typeof writeTold>['items']): JsonValue | undefined {
-  const stable = items.filter((item) => !item.stabilities.has('run'));
-  if (!role.cache) {
-    if (stable.every((item) => item.text === null)) return undefined;
-    return joined(
-      stable.map((item) => item.text),
-      role.join,
+function checkOptions(id: string, options: MessagesOptions): void {
+  if (typeof options !== 'object' || options === null)
+    throw new CastError('render', `Role ${id}: the messages options must be an object.`);
+  const keys = ['model', 'effort', 'maxTokens', 'thinking'];
+  for (const key of Object.keys(options)) {
+    if (!keys.includes(key))
+      throw new CastError(
+        'render',
+        `Role ${id}: the messages options have no \`${key}\`: ${keys.join(', ')}.`,
+      );
+  }
+  for (const key of ['model', 'effort'] as const) {
+    const value = options[key];
+    if (value !== undefined && (typeof value !== 'string' || value === '')) {
+      throw new CastError('render', `Role ${id}: the messages option ${key} must be text.`);
+    }
+  }
+  if (options.maxTokens !== undefined && (!Number.isInteger(options.maxTokens) || options.maxTokens < 1)) {
+    throw new CastError(
+      'render',
+      `Role ${id}: the messages option maxTokens must be a whole number, 1 or more.`,
     );
   }
-  const groups = (['fixed', 'project'] as const)
-    .map((stability) =>
-      joined(
-        stable
-          .filter(
-            (item) =>
-              item.stabilities.has(stability) &&
-              (stability === 'project' || !item.stabilities.has('project')),
-          )
-          .map((item) => item.text),
-        role.join,
-      ),
-    )
-    .filter((text) => text !== '');
-  return groups.length === 0 ? undefined : groups.map((text) => textBlock(text, true));
+  if (options.thinking !== undefined && options.thinking !== 'adaptive' && !isObject(options.thinking)) {
+    throw new CastError(
+      'render',
+      `Role ${id}: the messages option thinking is "adaptive", or the object the API takes.`,
+    );
+  }
 }
 
 function outputConfigOf(role: Role<unknown>, effort: string | undefined): JsonObject | undefined {
@@ -77,17 +88,33 @@ function toolsOf(role: Role<unknown>): JsonValue[] | undefined {
 }
 
 export function renderMessages<I>(role: Role<I>, input: I, options: MessagesOptions = {}): MessagesRendering {
+  checkOptions(role.id, options);
   const writing = writeTold(role, input);
   const any = role as Role<unknown>;
+  for (const item of writing.items) {
+    if (item.stabilities.has('run') && item.stabilities.size > 1) {
+      throw new CastError(
+        'render',
+        `Role ${role.id}: a top-level group mixes per-run sections with fixed or per-project ones. For the Messages API each top-level item goes either to system or to the user turn: split the group.`,
+      );
+    }
+  }
   const user = writing.items.filter((item) => item.stabilities.has('run'));
-  const userTexts = user.map((item) => item.text).filter((text): text is string => text !== null);
-  if (userTexts.length === 0) {
+  const stable = writing.items.filter((item) => !item.stabilities.has('run'));
+  const userText = `${joined(
+    user.map((item) => item.text),
+    role.join,
+  )}${role.end}`;
+  if (userText === '') {
     throw new CastError(
       'render',
-      `Role ${role.id}: a messages rendering needs a per-run section for the user turn, and this input writes none.`,
+      `Role ${role.id}: a messages rendering needs text for the user turn, and this input writes none.`,
     );
   }
-  const userText = `${userTexts.join(role.join)}${role.end}`;
+  const systemText = joined(
+    stable.map((item) => item.text),
+    role.join,
+  );
   const model = options.model ?? role.defaults.model;
   const maxTokens = options.maxTokens ?? role.defaults.maxTokens;
   if (model === undefined)
@@ -100,10 +127,9 @@ export function renderMessages<I>(role: Role<I>, input: I, options: MessagesOpti
       'render',
       `Role ${role.id}: a messages rendering needs max_tokens, from its defaults (maxTokens) or the render options.`,
     );
-  const request: JsonObject = { messages: [{ content: [textBlock(userText, false)], role: 'user' }] };
-  const system = systemOf(any, writing.items);
-  if (system !== undefined) request.system = system;
-  const thinking = thinkingOf(role.defaults.thinking);
+  const request: JsonObject = { messages: [{ content: [{ text: userText, type: 'text' }], role: 'user' }] };
+  if (systemText !== '') request.system = systemText;
+  const thinking = thinkingOf(options.thinking ?? role.defaults.thinking);
   if (thinking !== undefined) request.thinking = thinking;
   const outputConfig = outputConfigOf(any, options.effort ?? role.defaults.effort);
   if (outputConfig !== undefined) request.output_config = outputConfig;
@@ -111,10 +137,10 @@ export function renderMessages<I>(role: Role<I>, input: I, options: MessagesOpti
   if (tools !== undefined) request.tools = tools;
   const body: JsonObject = { ...request, model };
   for (const [key, value] of Object.entries(role.native.messages ?? {})) {
-    if (key in body || key === 'max_tokens') {
+    if ((RESERVED_KEYS as readonly string[]).includes(key)) {
       throw new CastError(
         'render',
-        `Role ${role.id}: the native messages option "${key}" would replace a field Cast renders.`,
+        `Role ${role.id}: the native messages option "${key}" is a field Cast renders itself.`,
       );
     }
     body[key] = value;
@@ -124,7 +150,7 @@ export function renderMessages<I>(role: Role<I>, input: I, options: MessagesOpti
     v: 1,
     target: 'messages',
     role: roleRef(any),
-    hash: hashOf(body),
+    hash: sha256(JSON.stringify(body)),
     sections: sectionRefs(writing.sections),
     request,
     body,
