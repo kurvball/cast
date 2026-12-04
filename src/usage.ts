@@ -102,7 +102,7 @@ export const COMMANDS: readonly CommandSpec[] = [
         flag: '--announce-from',
         value: 'changesets',
         says: 'With --gate and --since: fails each role added, changed or removed that no changeset the change adds announces with a cast: <role> line in an announce block. changesets is its one value.',
-        since: 'unreleased',
+        since: '1.5.0',
       },
     ],
     example: 'rolecast check --lock',
