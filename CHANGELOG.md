@@ -3,6 +3,14 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 0.2.0
+
+_Released 2026-12-04._
+
+### Minor Changes
+
+- Roles and the Messages API: `role()` with sections, parts, stabilities, groups, tools, contracts, defaults, native options and examples; a hash per role, per section and per rendering; `render(role, input, 'messages')`, which gives the request and the body in a documented key order; `validate`; the lock file's states; and `rolecast list`, `render --target messages` and `validate`, each with `--json` and a schema in `schema/v1/`.
+
 ## 0.1.0
 
 _Released 2026-12-04._
