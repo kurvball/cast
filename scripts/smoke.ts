@@ -98,8 +98,34 @@ function smoke(): void {
       existsSync(join(installed, 'schema', 'v1', 'render.schema.json')),
       'the package has no schema/v1/',
     );
+    const served = spawnSync(bin, ['mcp'], {
+      cwd: project,
+      encoding: 'utf8',
+      input: [
+        { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } },
+        { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list', arguments: {} } },
+      ]
+        .map((message) => JSON.stringify(message))
+        .join('\n'),
+    });
+    const answers = served.stdout
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { id: number; result: Record<string, unknown> });
+    assert.equal(
+      answers[0]?.result.protocolVersion,
+      '2025-06-18',
+      `rolecast mcp didn't initialize:\n${served.stderr}`,
+    );
+    const roles = answers[1]?.result.structuredContent as { roles: { id: string }[] } | undefined;
+    assert.ok(roles, `rolecast mcp didn't answer the call:\n${served.stderr}`);
+    assert.deepEqual(
+      roles.roles.map((role) => role.id),
+      ['greeter'],
+      `rolecast mcp didn't list the roles:\n${served.stderr}`,
+    );
     process.stdout.write(
-      `Smoke: ${tarball} installs, rolecast ${manifest.version} runs from it, and it renders a role.\n`,
+      `Smoke: ${tarball} installs, rolecast ${manifest.version} runs from it, it renders a role, and its MCP server lists the roles.\n`,
     );
   } finally {
     if (KEEP) process.stdout.write(`Kept ${work}\n`);

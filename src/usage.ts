@@ -128,6 +128,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     example: 'rolecast play developer --script scripts/finishes.json',
   },
   {
+    name: 'mcp',
+    synopsis: 'rolecast mcp',
+    says: 'Serves the project to agents over MCP on stdio: the tools list, render, check, validate and play, each answering with the JSON its command prints with --json.',
+    exits: '0 when the client closes it, or 2 when it is given an option.',
+    since: 'unreleased',
+    options: [],
+    example: 'rolecast mcp',
+  },
+  {
     name: 'help',
     synopsis: 'rolecast help',
     says: 'Prints the usage. --help after any command does the same.',

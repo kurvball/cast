@@ -1,6 +1,6 @@
 ---
 name: cast
-description: Use in a project with a cast.config.ts, or when asked to write, change, render, check or test what an agent is told (its role, brief, system prompt, first message, tools or output contract) for Claude Code or the Messages API. Teaches Cast's roles, its rolecast command, its renderings and how to prove a change to a role.
+description: Use in a project with a cast.config.ts, or when asked to write, change, render, check or test what an agent is told (its role, brief, system prompt, first message, tools or output contract) for Claude Code, Claude's Agent SDK or the Messages API. Teaches Cast's roles, its rolecast command and MCP server, its renderings and how to prove a change to a role.
 ---
 
 # Cast
@@ -8,8 +8,22 @@ description: Use in a project with a cast.config.ts, or when asked to write, cha
 Cast keeps what an agent is told in one place, a **role**, and renders it exactly for the engine that runs it: the
 Claude Code CLI (`claude-code`), Claude's Agent SDK (`agent-sdk`, the prompt and the options `query()` takes), the
 Messages API (`messages`), or a fake engine for tests (`fake`). It runs nothing.
-The command is `rolecast`, never `cast` (that name belongs to other tools). Every command takes `--json` and prints one
-object whose schema is in `@kurvball/cast/schema/v1/`. Read the JSON, not the words.
+The command is `rolecast`, never `cast` (that name belongs to other tools). `list`, `render`, `check`, `validate` and
+`play` take `--json` and print one object whose schema is in `@kurvball/cast/schema/v1/`. Read the JSON, not the words.
+
+Each step below works two ways, with the same answer. When the `rolecast` MCP server is there (`rolecast mcp`), call its
+tool; when it isn't, run the command with `--json`:
+
+| Step                 | MCP tool and arguments                                   | Command                                                       |
+| -------------------- | -------------------------------------------------------- | ------------------------------------------------------------- |
+| List the roles       | `list`                                                   | `rolecast list --json`                                        |
+| Render one           | `render` with `role`, `target`, and `example` or `input` | `rolecast render <role> --target <t> --example <name> --json` |
+| Check every role     | `check`, with `lock: true` to write the lock             | `rolecast check [--lock] --json`                              |
+| Check an answer      | `validate` with `role` and `answer` (a file)             | `rolecast validate <role> <answer-file> --json`               |
+| Test without a model | `play` with `role`, `script`, and `example` or `input`   | `rolecast play <role> --script <file> --json`                 |
+
+A tool answers with the command's JSON object. A finding, such as a check that fails, is the answer with `ok: false`;
+an error is only a refusal. `check --gate`, a pull request's gate answer, is a command only.
 
 ## 1. Look before you change a role
 
