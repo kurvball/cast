@@ -134,6 +134,47 @@ describe('the claude-code rendering', () => {
     );
   });
 
+  it('refuses an empty system prompt, an empty first message, an effort with no model, and a tool server file with no server', () => {
+    const allRun = helper({ told: [task.run((input: Input) => input.ask)] });
+    expect(() =>
+      render(allRun, { ask: 'A' }, 'claude-code', { 'claude-code': { systemPrompt: 'replace' } }),
+    ).toThrow(/no system prompt to give/);
+    const allFixed = helper({ told: [identity('Only fixed.')], examples: [] });
+    expect(() =>
+      render(allFixed, { ask: 'A' }, 'claude-code', { 'claude-code': { systemPrompt: 'append' } }),
+    ).toThrow(/nothing per-run is left/);
+    expect(() =>
+      render(helper(), { ask: 'A' }, 'claude-code', { 'claude-code': { effort: 'high' } }),
+    ).toThrow(/an effort needs a model/);
+    const serverless = helper({ toolServer: undefined, tools: [], contract: { none: true } });
+    expect(() =>
+      render(serverless, { ask: 'A' }, 'claude-code', {
+        'claude-code': { launch: { toolServerConfig: '/x.json' } },
+      }),
+    ).toThrow(/names no toolServer/);
+    expect(() =>
+      render(helper(), { ask: 'A' }, 'claude-code', { 'claude-code': { launch: { settings: '' } } }),
+    ).toThrow(/is a file's path/);
+  });
+
+  it('puts --system-prompt where --append-system-prompt goes, and native allowed tools with no tool server', () => {
+    const split = helper({ told: [identity('F.'), task.run((input: Input) => input.ask)] });
+    const args = render(split, { ask: 'A' }, 'claude-code', {
+      'claude-code': { systemPrompt: 'replace' },
+    }).args;
+    expect(args.slice(args.indexOf('--system-prompt'), args.indexOf('--system-prompt') + 2)).toEqual([
+      '--system-prompt',
+      'F.',
+    ]);
+    const native = helper({
+      toolServer: undefined,
+      tools: [],
+      contract: { none: true },
+      native: { 'claude-code': { allowedTools: ['Read'] } },
+    });
+    expect(render(native, { ask: 'A' }, 'claude-code').args.slice(0, 2)).toEqual(['--allowedTools', 'Read']);
+  });
+
   it('hashes what the agent is told, not the per-launch file names', () => {
     const one = render(helper(), { ask: 'A' }, 'claude-code', { 'claude-code': { launch } });
     const other = render(helper(), { ask: 'A' }, 'claude-code', {

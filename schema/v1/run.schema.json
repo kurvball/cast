@@ -78,7 +78,8 @@
       }
     },
     "outcome": {
-      "enum": ["answered", "failed"]
+      "description": "answered: the contract was met. failed: it wasn't. cancelled: the product stopped the run; the fake engine never gives it.",
+      "enum": ["answered", "failed", "cancelled"]
     },
     "failures": {
       "description": "The failure codes, when it failed.",

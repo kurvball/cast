@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkRoles, mentions, refusedKeywords } from './check.ts';
 import { lockText, type Lock } from './lock.ts';
-import { identity, protocol, role, rules, task, tool, type Role } from './role.ts';
+import { group, identity, protocol, role, rules, task, tool, type Role } from './role.ts';
 
 const told = [identity('You work.'), task.run((input: { job: string }) => input.job)];
 const examples = [{ name: 'job', input: { job: 'Do it.' } }];
@@ -60,7 +60,20 @@ describe('check', () => {
     expect(rulesOf([make({ id: 'given', defaults, contract: { schema, providerSchema } })])[0]).not.toContain(
       'error refused-keyword',
     );
-    expect(rulesOf([make({ id: 'claude', contract: { schema } })])[0]).not.toContain('error refused-keyword');
+    expect(rulesOf([make({ id: 'later', contract: { schema } })])[0]).toContain('error refused-keyword');
+    expect(rulesOf([make({ id: 'prompted', contract: { schema, mode: 'prompt' } })])[0]).not.toContain(
+      'error refused-keyword',
+    );
+    expect(refusedKeywords({ type: ['object', 'null'], properties: {} })).toEqual([
+      "/ additionalProperties isn't false",
+    ]);
+    expect(
+      refusedKeywords({
+        type: 'array',
+        items: { type: 'object', additionalProperties: false },
+        prefixItems: [],
+      }),
+    ).toEqual(['/ prefixItems']);
     expect(
       refusedKeywords({
         type: 'object',
@@ -116,6 +129,69 @@ describe('check', () => {
       told: [task.run((input: { job: string }) => input.job), rules('After.')],
     });
     expect(rulesOf([late])[0]).toContain('warning order');
+  });
+
+  it('finds a tool the config knows, or a qualified one, that the role names and lacks, and says where', () => {
+    const named = make({
+      id: 'named',
+      told: [protocol('Call deploy_it when done.', { name: 'steps' }), ...told],
+    });
+    const result = checkRoles([{ role: named, file: 'named.ts' }], {}, { tools: ['deploy_it'] });
+    expect(result.roles[0]!.findings[0]).toMatchObject({
+      rule: 'undeclared-tool',
+      tool: 'deploy_it',
+      section: 'steps',
+      example: 'job',
+    });
+    const qualified = make({ id: 'qualified', told: [protocol('Call mcp__shop__refund now.'), ...told] });
+    expect(rulesOf([qualified])[0]).toContain('error undeclared-tool');
+    const own = make({
+      id: 'own',
+      toolServer: 'shop',
+      tools: [shipIt],
+      told: [protocol('Call mcp__shop__ship_it.'), ...told],
+    });
+    expect(rulesOf([own])[0]).not.toContain('error undeclared-tool');
+    expect(rulesOf([own])[0]).not.toContain('warning unnamed-tool');
+  });
+
+  it('counts a one-word tool as named when the word appears anywhere, so prose does not raise a warning', () => {
+    const plainWave = make({
+      id: 'plain-wave',
+      tools: [wave],
+      told: [protocol('Wave once you are done.'), ...told],
+    });
+    expect(rulesOf([plainWave])[0]).not.toContain('warning unnamed-tool');
+  });
+
+  it('matches a name with a hyphen, and not one followed by more of a name', () => {
+    expect(mentions('Call ship-it now.', 'ship-it')).toBe(true);
+    expect(mentions('Call ship-it-later now.', 'ship-it')).toBe(false);
+    expect(mentions('Call ship_it_later.', 'ship_it')).toBe(false);
+  });
+
+  it('ignores the names the config lists', () => {
+    const shipper = make({ id: 'shipper', tools: [shipIt], told: [protocol('Call ship_it.'), ...told] });
+    const talker = make({ id: 'talker', told: [protocol('Never ship_it yourself.'), ...told] });
+    expect(rulesOf([shipper, talker], {}, ['ship_it'])[1]).toEqual([]);
+  });
+
+  it('finds a role whose rendering changes between two renders', () => {
+    let count = 0;
+    const ticking = make({ id: 'ticking', told: [identity('I.'), task.run(() => `Tick ${(count += 1)}`)] });
+    const found = checkRoles([{ role: ticking, file: 't.ts' }], {}).roles[0]!.findings.filter(
+      (finding) => finding.rule === 'unstable',
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]!.example).toBe('job');
+  });
+
+  it('warns about a top-level group that mixes per-run and fixed sections', () => {
+    const mixed = make({
+      id: 'mixed',
+      told: [group('\n', [identity('I.'), task.run((input: { job: string }) => input.job)])],
+    });
+    expect(rulesOf([mixed])[0]).toContain('warning order');
   });
 
   it('passes a clean project, and counts errors and warnings', () => {

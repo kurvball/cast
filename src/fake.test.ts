@@ -79,6 +79,7 @@ describe('the fake engine', () => {
       { call: 'plan_it', input: { steps: ['a'] } },
     ]);
     expect(after.record.failures).toEqual(['after_end']);
+    expect(after.steps).toHaveLength(1);
     expect(run([{ answer: { summary: 'x' } }]).record.failures).toEqual(['wrong_tool']);
   });
 
@@ -95,13 +96,54 @@ describe('the fake engine', () => {
     expect(timedOut.record).toMatchObject({ outcome: 'failed', failures: ['timeout'] });
   });
 
-  it('refuses a script that is not one, and a start that is not a date', () => {
-    expect(() => readScript({ steps: [] })).toThrow(/A fake script is/);
-    expect(() => readScript({ v: 1, steps: [{ call: 'x' }] })).toThrow(
-      /give its name as "call" and its "input"/,
+  it('refuses a script its schema refuses, a start that is not a date, and a script for another role', () => {
+    expect(() => readScript({ steps: [] })).toThrow(/isn't a fake script/);
+    expect(() => readScript({ v: 1, steps: [{ call: 'x' }] })).toThrow(/isn't a fake script/);
+    expect(() => readScript({ v: 1, steps: [{ answer: 1, fail: 'x' }] })).toThrow(/isn't a fake script/);
+    expect(() => readScript({ v: 1, stepMs: 'x', steps: [] })).toThrow(/isn't a fake script/);
+    expect(() => readScript({ v: 1, steps: [{ fail: 7 }] })).toThrow(/isn't a fake script/);
+    expect(() => readScript({ v: 1, steps: [{ fail: 'schema' }] })).toThrow(/isn't a fake script/);
+    expect(() => readScript({ v: 1, usage: { inputTokens: -1 }, steps: [] })).toThrow(/isn't a fake script/);
+    expect(() => readScript({ v: 1, start: 'soon', steps: [] })).toThrow(/isn't a date and time/);
+    expect(() => play(worker, { job: 'J' }, readScript({ v: 1, role: 'someone-else', steps: [] }))).toThrow(
+      /for the role "someone-else"/,
     );
-    expect(() => readScript({ v: 1, steps: [{ answer: 1, fail: 'x' }] })).toThrow(/must be one of/);
-    expect(() => run([], { start: 'soon' })).toThrow(/isn't a date and time/);
+  });
+
+  it('keeps the first failure, and plays nothing after it', () => {
+    const result = run([
+      { call: 'deploy', input: {} },
+      { call: 'done_it', input: { summary: 'x' } },
+    ]);
+    expect(result.record.failures).toEqual(['unknown_tool']);
+    expect(result).toMatchObject({ unplayed: 1, end: { code: 'failed' } });
+    expect(result.record.toolCalls.map((call) => call.name)).toEqual(['deploy']);
+    expect(run([{ fail: 'timeout' }, { call: 'done_it', input: { summary: 'x' } }]).record.failures).toEqual([
+      'timeout',
+    ]);
+  });
+
+  it('fails the contract tool called with an input its schema refuses', () => {
+    expect(run([{ call: 'done_it', input: {} }]).record).toMatchObject({
+      outcome: 'failed',
+      failures: ['schema'],
+    });
+  });
+
+  it('answers a role with no contract when the script ends, even with no steps, and fails one with a contract', () => {
+    const free = role({ id: 'free', version: 1, told, examples });
+    expect(play(free, { job: 'J' }, readScript({ v: 1, steps: [] })).record.outcome).toBe('answered');
+    expect(run([])).toMatchObject({ end: { code: 'no_answer' }, record: { failures: ['no_answer'] } });
+  });
+
+  it('counts the time of the steps it played, not the ones after the end', () => {
+    const steps = [
+      { call: 'done_it', input: { summary: 'x' } },
+      { call: 'plan_it', input: { steps: ['a'] } },
+    ];
+    const result = run(steps, { start: '2026-12-03T10:00:00.000Z', stepMs: 1000 });
+    expect(result.record.ended).toBe('2026-12-03T10:00:01.000Z');
+    expect(result).toMatchObject({ end: { code: 'after_end' }, unplayed: 1 });
   });
 
   it('renders the fake target: the text by placing, the tools and the contract', () => {

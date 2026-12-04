@@ -4,7 +4,7 @@
   "title": "rolecast play --json",
   "description": "A fake script played against a role on the fake engine: each step, and the run record. It exits 1 when the run fails.",
   "type": "object",
-  "required": ["v", "ok", "steps", "record"],
+  "required": ["v", "ok", "steps", "end", "unplayed", "record"],
   "properties": {
     "v": {
       "$ref": "common.schema.json#/$defs/v"
@@ -23,6 +23,7 @@
             "minimum": 1
           },
           "kind": {
+            "description": "call: a tool call. answer: a final answer. fail: the script's own failure.",
             "enum": ["call", "answer", "fail"]
           },
           "name": {
@@ -50,10 +51,29 @@
             }
           }
         }
-      }
+      },
+      "description": "Each step of the script that was played, in order."
     },
     "record": {
       "$ref": "run.schema.json"
+    },
+    "end": {
+      "description": "How the run ended: answered, failed (at a step), no_answer (the script ended first) or after_end (steps came after the run ended).",
+      "type": "object",
+      "required": ["code", "says"],
+      "properties": {
+        "code": {
+          "enum": ["answered", "failed", "no_answer", "after_end"]
+        },
+        "says": {
+          "type": "string"
+        }
+      }
+    },
+    "unplayed": {
+      "description": "How many steps of the script were never played.",
+      "type": "integer",
+      "minimum": 0
     }
   }
 }

@@ -44,7 +44,7 @@
             "type": "string"
           },
           "lock": {
-            "enum": ["locked", "new", "raised", "unraised"]
+            "enum": ["locked", "new", "raised", "unraised", "lowered"]
           },
           "findings": {
             "type": "array",
@@ -53,13 +53,41 @@
               "required": ["rule", "level", "says"],
               "properties": {
                 "rule": {
-                  "description": "undeclared-tool, contract-tool, no-example, unstable, refused-keyword, unraised (errors); unnamed-tool, outside-text, order, provider-schema (warnings).",
-                  "type": "string"
+                  "description": "Errors: undeclared-tool, contract-tool, no-example, unstable, refused-keyword, unraised, lowered. Warnings: unnamed-tool, outside-text, order, provider-schema.",
+                  "enum": [
+                    "undeclared-tool",
+                    "contract-tool",
+                    "no-example",
+                    "unstable",
+                    "refused-keyword",
+                    "unraised",
+                    "lowered",
+                    "unnamed-tool",
+                    "outside-text",
+                    "order",
+                    "provider-schema"
+                  ]
                 },
                 "level": {
                   "enum": ["error", "warning"]
                 },
                 "says": {
+                  "type": "string"
+                },
+                "tool": {
+                  "description": "The tool the finding is about.",
+                  "type": "string"
+                },
+                "section": {
+                  "description": "The section the finding is about.",
+                  "type": "string"
+                },
+                "example": {
+                  "description": "The example whose rendering showed it.",
+                  "type": "string"
+                },
+                "target": {
+                  "description": "The target whose rendering showed it.",
                   "type": "string"
                 }
               }

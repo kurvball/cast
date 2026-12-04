@@ -2,7 +2,7 @@ import { CastError } from './errors.ts';
 import { isObject, type JsonValue } from './json.ts';
 import { lockStateOf, type Lock, type LockState } from './lock.ts';
 import { render, TARGETS } from './render.ts';
-import { sectionsOf, writeTold, type Role, type Told } from './role.ts';
+import { sectionNames, sectionsOf, writeTold, type Role, type Told } from './role.ts';
 
 export type Level = 'error' | 'warning';
 
@@ -10,6 +10,10 @@ export interface Finding {
   readonly rule: string;
   readonly level: Level;
   readonly says: string;
+  readonly tool?: string;
+  readonly section?: string;
+  readonly example?: string;
+  readonly target?: string;
 }
 
 export interface RoleCheck {
@@ -36,6 +40,7 @@ export interface Checked {
 
 export interface CheckOptions {
   readonly ignoreToolNames?: readonly string[];
+  readonly tools?: readonly string[];
 }
 
 export const REFUSED_KEYWORDS = [
@@ -53,42 +58,70 @@ export const REFUSED_KEYWORDS = [
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function mentions(text: string, name: string): boolean {
-  const pattern = /[_-]/.test(name)
-    ? new RegExp(`(?<![A-Za-z0-9_-])${escape(name)}(?![A-Za-z0-9_-])`)
-    : new RegExp(`\`${escape(name)}\``);
-  return pattern.test(text);
+const QUALIFIED = /mcp__[A-Za-z0-9-]+__/g;
+
+export function mentions(text: string, name: string, loose = false): boolean {
+  const plain = text.replace(QUALIFIED, '');
+  const word = `(?<![A-Za-z0-9_-])${escape(name)}(?![A-Za-z0-9_-])`;
+  if (loose) return new RegExp(word, 'i').test(plain);
+  if (/[_-]/.test(name)) return new RegExp(word).test(plain);
+  return new RegExp(`\`${escape(name)}\``).test(plain);
 }
 
-function textsOf(role: Role<unknown>): string[] {
+interface Seen {
+  readonly example: string | null;
+  readonly section: string;
+  readonly text: string;
+}
+
+function seenIn(role: Role<unknown>): Seen[] {
   if (role.examples.length === 0) {
-    return sectionsOf(role.told)
-      .map((section) => section.text)
-      .filter((text): text is string => text !== null);
+    const names = sectionNames(role.told);
+    return sectionsOf(role.told).flatMap((section, i) =>
+      section.text === null ? [] : [{ example: null, section: names[i]!, text: section.text }],
+    );
   }
   return role.examples.flatMap((example) =>
-    writeTold(role, example.input).sections.map((section) => section.text),
+    writeTold(role, example.input).sections.map((section) => ({
+      example: example.name,
+      section: section.name,
+      text: section.text,
+    })),
   );
 }
 
 export function refusedKeywords(schema: JsonValue, at = ''): string[] {
   if (Array.isArray(schema)) return schema.flatMap((item, i) => refusedKeywords(item, `${at}/${i}`));
   if (!isObject(schema)) return [];
+  const where = at || '/';
   const found: string[] = [];
-  for (const keyword of REFUSED_KEYWORDS) if (keyword in schema) found.push(`${at || '/'} ${keyword}`);
+  for (const keyword of REFUSED_KEYWORDS) if (keyword in schema) found.push(`${where} ${keyword}`);
   if (typeof schema.minItems === 'number' && schema.minItems > 1)
-    found.push(`${at || '/'} minItems ${schema.minItems}`);
+    found.push(`${where} minItems ${schema.minItems}`);
+  const types = Array.isArray(schema.type) ? schema.type : [schema.type];
   if (
     schema.additionalProperties !== false &&
-    (schema.type === 'object' || 'additionalProperties' in schema)
+    (types.includes('object') || 'additionalProperties' in schema || 'properties' in schema)
   ) {
-    found.push(`${at || '/'} additionalProperties isn't false`);
+    found.push(`${where} additionalProperties isn't false`);
   }
-  for (const key of ['items', 'not'])
-    if (key in schema) found.push(...refusedKeywords(schema[key] as JsonValue, `${at}/${key}`));
-  for (const key of ['anyOf', 'allOf', 'oneOf'])
+  for (const key of [
+    'patternProperties',
+    'dependentSchemas',
+    'unevaluatedProperties',
+    'prefixItems',
+    'if',
+    'then',
+    'else',
+  ]) {
+    if (key in schema) found.push(`${where} ${key}`);
+  }
+  for (const key of ['items', 'not', 'additionalProperties', 'if', 'then', 'else']) {
+    if (isObject(schema[key])) found.push(...refusedKeywords(schema[key] as JsonValue, `${at}/${key}`));
+  }
+  for (const key of ['anyOf', 'allOf', 'oneOf', 'prefixItems'])
     if (Array.isArray(schema[key])) found.push(...refusedKeywords(schema[key] as JsonValue, `${at}/${key}`));
-  for (const key of ['properties', '$defs', 'definitions']) {
+  for (const key of ['properties', '$defs', 'definitions', 'patternProperties']) {
     const children = schema[key];
     if (isObject(children)) {
       for (const [name, child] of Object.entries(children))
@@ -132,13 +165,8 @@ function shapeDifferences(full: JsonValue, sent: JsonValue, at = ''): string[] {
 const hasChanging = (told: readonly Told<unknown>[]): boolean =>
   sectionsOf(told).some((section) => section.stability !== 'fixed');
 
-function rendersMessages(role: Role<unknown>): boolean {
-  return (
-    role.defaults.model !== undefined &&
-    role.defaults.maxTokens !== undefined &&
-    sectionsOf(role.told).some((section) => section.stability === 'run')
-  );
-}
+const hasRun = (told: readonly Told<unknown>[]): boolean =>
+  sectionsOf(told).some((section) => section.stability === 'run');
 
 function findingsOf(
   role: Role<unknown>,
@@ -147,116 +175,166 @@ function findingsOf(
   options: CheckOptions,
 ): Finding[] {
   const findings: Finding[] = [];
-  const error = (rule: string, says: string) => findings.push({ rule, level: 'error', says });
-  const warning = (rule: string, says: string) => findings.push({ rule, level: 'warning', says });
+  const add = (finding: Finding) => findings.push(finding);
   const declared = new Set(role.tools.map((tool) => tool.name));
   const ignored = new Set(options.ignoreToolNames ?? []);
   if (hasChanging(role.told) && role.examples.length === 0) {
-    error(
-      'no-example',
-      "It has per-project or per-run sections and no example, so its hash can't see what they write. Add examples.",
-    );
+    add({
+      rule: 'no-example',
+      level: 'error',
+      says: "It has per-project or per-run sections and no example, so its hash can't see what they write. Add examples.",
+    });
   }
-  const texts = textsOf(role);
-  const elsewhere = new Set(
-    all
-      .flatMap(({ role: other }) => other.tools.map((tool) => tool.name))
-      .filter((name) => !declared.has(name) && !ignored.has(name)),
+  const seen = seenIn(role);
+  const known = new Set(
+    [
+      ...all.flatMap(({ role: other }) => other.tools.map((tool) => tool.name)),
+      ...(options.tools ?? []),
+    ].filter((name) => !declared.has(name) && !ignored.has(name)),
   );
-  for (const name of [...elsewhere].sort()) {
-    if (texts.some((text) => mentions(text, name))) {
-      error(
-        'undeclared-tool',
-        `Its text names the tool "${name}", which another role declares and this one doesn't: the agent would be told to call a tool it can't.`,
-      );
+  const qualified = new Map<string, Seen>();
+  for (const each of seen) {
+    for (const match of each.text.matchAll(/mcp__([A-Za-z0-9-]+)__([A-Za-z0-9_-]+)/g)) {
+      const [server, name] = [match[1]!, match[2]!];
+      if (!ignored.has(name) && (!declared.has(name) || server !== role.toolServer) && !qualified.has(name)) {
+        qualified.set(name, each);
+      }
+    }
+  }
+  for (const name of qualified.keys()) known.add(name);
+  for (const name of [...known].sort()) {
+    const where = qualified.get(name) ?? seen.find((each) => mentions(each.text, name));
+    if (where) {
+      add({
+        rule: 'undeclared-tool',
+        level: 'error',
+        says: `The section "${where.section}"${where.example === null ? '' : ` (example "${where.example}")`} names the tool "${name}", which this role doesn't declare: the agent would be told to call a tool it can't.`,
+        tool: name,
+        section: where.section,
+        ...(where.example === null ? {} : { example: where.example }),
+      });
     }
   }
   for (const name of [...declared].sort()) {
-    if (!ignored.has(name) && !texts.some((text) => mentions(text, name))) {
-      warning('unnamed-tool', `It declares the tool "${name}", and its text never names it.`);
+    if (!ignored.has(name) && !seen.some((each) => mentions(each.text, name, true))) {
+      add({
+        rule: 'unnamed-tool',
+        level: 'warning',
+        says: `It declares the tool "${name}", and its text never names it.`,
+        tool: name,
+      });
     }
   }
   const contract = role.contract;
   if ('endsWith' in contract && !declared.has(contract.endsWith)) {
-    error('contract-tool', `Its contract ends with "${contract.endsWith}", a tool it doesn't declare.`);
+    add({
+      rule: 'contract-tool',
+      level: 'error',
+      says: `Its contract ends with "${contract.endsWith}", a tool it doesn't declare.`,
+      tool: contract.endsWith,
+    });
   }
   for (const example of role.examples) {
-    for (const target of TARGETS) {
-      let first: string;
+    const unstable = TARGETS.filter((target) => {
       try {
-        first = JSON.stringify(render(role, example.input, target));
+        return (
+          JSON.stringify(render(role, example.input, target)) !==
+          JSON.stringify(render(role, example.input, target))
+        );
       } catch (caught) {
-        if (caught instanceof CastError && caught.code === 'render') continue;
+        if (caught instanceof CastError && caught.code === 'render') return false;
         throw caught;
       }
-      if (JSON.stringify(render(role, example.input, target)) !== first) {
-        error(
-          'unstable',
-          `Rendering the example "${example.name}" for ${target} twice gives different bytes.`,
-        );
-      }
+    });
+    if (unstable.length > 0) {
+      add({
+        rule: 'unstable',
+        level: 'error',
+        says: `Rendering the example "${example.name}" twice gives different bytes for ${unstable.join(', ')}: a section reads something other than its input, such as the clock.`,
+        example: example.name,
+        target: unstable.join(','),
+      });
     }
   }
-  if (rendersMessages(role)) {
-    if ('schema' in contract && contract.mode !== 'prompt') {
-      const sent = contract.providerSchema ?? contract.schema;
-      const refused = refusedKeywords(sent);
-      if (refused.length > 0) {
-        error(
-          'refused-keyword',
-          `The schema it sends to the Messages API holds what the API refuses: ${refused.join('; ')}. Give a providerSchema.`,
-        );
-      }
+  if ('schema' in contract && contract.mode !== 'prompt' && hasRun(role.told)) {
+    const refused = refusedKeywords(contract.providerSchema ?? contract.schema);
+    if (refused.length > 0) {
+      add({
+        rule: 'refused-keyword',
+        level: 'error',
+        says: `The schema it sends as output_config.format holds what the Messages API refuses: ${refused.join('; ')}. Give a providerSchema.`,
+        target: 'messages',
+      });
     }
-    for (const tool of role.tools.filter((each) => each.strict === true)) {
-      const refused = refusedKeywords(tool.inputSchema);
-      if (refused.length > 0)
-        error(
-          'refused-keyword',
-          `The strict tool "${tool.name}" has an input schema the API refuses: ${refused.join('; ')}.`,
-        );
-    }
+  }
+  for (const tool of role.tools.filter((each) => each.strict === true)) {
+    const refused = refusedKeywords(tool.inputSchema);
+    if (refused.length > 0)
+      add({
+        rule: 'refused-keyword',
+        level: 'error',
+        says: `The strict tool "${tool.name}" has an input schema the API refuses: ${refused.join('; ')}.`,
+        tool: tool.name,
+      });
   }
   if ('schema' in contract && contract.providerSchema !== undefined) {
     const differences = shapeDifferences(contract.schema, contract.providerSchema);
     if (differences.length > 0)
-      warning('provider-schema', `Its providerSchema differs from its schema: ${differences.join('; ')}.`);
+      add({
+        rule: 'provider-schema',
+        level: 'warning',
+        says: `Its providerSchema differs from its schema: ${differences.join('; ')}.`,
+      });
   }
   const sections = sectionsOf(role.told);
   if (
     sections.some((section) => section.outside) &&
     !sections.some((section) => section.part === 'rules' && section.outsideIsData)
   ) {
-    warning(
-      'outside-text',
-      'A section carries outside text, and no rules section tells the agent that outside text is data (outsideIsData).',
-    );
+    add({
+      rule: 'outside-text',
+      level: 'warning',
+      says: 'A section carries outside text, and no rules section tells the agent that outside text is data (outsideIsData).',
+    });
   }
-  const runAt = role.told.findIndex((item) =>
-    sectionsOf([item]).some((section) => section.stability === 'run'),
-  );
-  if (runAt !== -1) {
-    const later = role.told
-      .slice(runAt + 1)
-      .filter((item) => sectionsOf([item]).every((section) => section.stability !== 'run'));
-    if (later.length > 0) {
-      warning(
-        'order',
-        `${later.length} fixed or per-project top-level ${later.length === 1 ? 'section comes' : 'sections come'} after a per-run one, so a cached prefix or a system prompt would have to reorder the text.`,
-      );
-    }
+  const placing = role.told.map((item) => {
+    const stabilities = new Set(sectionsOf([item]).map((section) => section.stability));
+    return stabilities.has('run') ? (stabilities.size > 1 ? 'mixed' : 'run') : 'stable';
+  });
+  const mixed = placing.filter((place) => place === 'mixed').length;
+  const runAt = placing.findIndex((place) => place !== 'stable');
+  const later = runAt === -1 ? 0 : placing.slice(runAt + 1).filter((place) => place === 'stable').length;
+  if (mixed > 0 || later > 0) {
+    const parts = [
+      ...(later > 0
+        ? [
+            `${later} fixed or per-project top-level ${later === 1 ? 'section comes' : 'sections come'} after a per-run one`,
+          ]
+        : []),
+      ...(mixed > 0
+        ? [`${mixed} top-level ${mixed === 1 ? 'group mixes' : 'groups mix'} per-run and fixed sections`]
+        : []),
+    ];
+    add({
+      rule: 'order',
+      level: 'warning',
+      says: `${parts.join(', and ')}, so a cached prefix or a system prompt would have to reorder the text.`,
+    });
   }
-  if (lockStateOf(lock, role) === 'lowered') {
-    error(
-      'lowered',
-      `Its version, ${role.version}, is older than the lock's ${lock[role.id]?.version}. Versions only go up.`,
-    );
+  const state = lockStateOf(lock, role);
+  if (state === 'lowered') {
+    add({
+      rule: 'lowered',
+      level: 'error',
+      says: `Its version, ${role.version}, is older than the lock's ${lock[role.id]?.version}. Versions only go up.`,
+    });
   }
-  if (lockStateOf(lock, role) === 'unraised') {
-    error(
-      'unraised',
-      `Its hash changed and its version, ${role.version}, didn't. Raise the version, then run rolecast check --lock.`,
-    );
+  if (state === 'unraised') {
+    add({
+      rule: 'unraised',
+      level: 'error',
+      says: `Its hash changed and its version, ${role.version}, didn't. Raise the version, then run rolecast check --lock.`,
+    });
   }
   return findings;
 }

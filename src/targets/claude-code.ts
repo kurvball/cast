@@ -60,12 +60,15 @@ function checkOptions(id: string, options: ClaudeCodeOptions): void {
     }
   }
   for (const key of ['settings', 'toolServerConfig']) {
-    if (launch[key] !== undefined && typeof launch[key] !== 'string')
+    if (launch[key] !== undefined && (typeof launch[key] !== 'string' || launch[key] === ''))
       throw new CastError('render', `Role ${id}: the launch value ${key} is a file's path.`);
   }
   for (const key of ['mcpConfig', 'addDirs']) {
     const value = launch[key];
-    if (value !== undefined && (!Array.isArray(value) || value.some((each) => typeof each !== 'string'))) {
+    if (
+      value !== undefined &&
+      (!Array.isArray(value) || value.some((each) => typeof each !== 'string' || each === ''))
+    ) {
       throw new CastError('render', `Role ${id}: the launch value ${key} is a list of paths.`);
     }
   }
@@ -101,8 +104,32 @@ export function renderClaudeCode<I>(
     stable.map((item) => item.text),
     role.join,
   );
+  if (split && systemText === '') {
+    throw new CastError(
+      'render',
+      `Role ${role.id}: nothing fixed or per-project is written, so there is no system prompt to give.`,
+    );
+  }
+  if (split && firstMessage === role.end) {
+    throw new CastError(
+      'render',
+      `Role ${role.id}: with the system prompt split off, nothing per-run is left for the first message.`,
+    );
+  }
   const model = options.model ?? role.defaults.model;
   const effort = options.effort ?? role.defaults.effort;
+  if (effort !== undefined && model === undefined) {
+    throw new CastError(
+      'render',
+      `Role ${role.id}: an effort needs a model, since claude takes --effort only beside --model.`,
+    );
+  }
+  if (launch.toolServerConfig !== undefined && role.toolServer === null) {
+    throw new CastError(
+      'render',
+      `Role ${role.id}: the launch gives a tool server's config, and the role names no toolServer to allow.`,
+    );
+  }
   const allowed = [
     ...(role.toolServer !== null && launch.toolServerConfig !== undefined ? [`mcp__${role.toolServer}`] : []),
     ...(native.allowedTools ?? []),
@@ -116,7 +143,7 @@ export function renderClaudeCode<I>(
     ...(native.settingSources === undefined ? [] : ['--setting-sources', native.settingSources]),
     ...(launch.settings === undefined ? [] : ['--settings', launch.settings]),
     ...(model === undefined ? [] : ['--model', model]),
-    ...(effort === undefined || model === undefined ? [] : ['--effort', effort]),
+    ...(effort === undefined ? [] : ['--effort', effort]),
     ...(mcpFiles.length === 0 ? [] : ['--mcp-config', ...mcpFiles]),
     ...(allowed.length === 0 ? [] : ['--allowedTools', ...allowed]),
     ...(disallowed.length === 0 ? [] : ['--disallowedTools', disallowed.join(',')]),

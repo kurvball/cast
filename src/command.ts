@@ -203,8 +203,8 @@ async function playCommand(
   if (id === undefined || file === undefined)
     throw new CastError('usage', 'Name the role and the script: rolecast play <role> --script <file>.');
   const { role } = roleNamed(project, id);
-  const { input } = inputFor(role, cwd, values);
-  const result = play(role, input, readScript(readJson(path.resolve(cwd, file), 'the script')));
+  const { input, options } = inputFor(role, cwd, values);
+  const result = play(role, input, readScript(readJson(path.resolve(cwd, file), 'the script')), options.fake);
   const code = result.ok ? 0 : 1;
   if (asJson) return { code, out: json(result), err: '' };
   const lines = result.steps.map((step) => {
@@ -213,10 +213,13 @@ async function playCommand(
     return `${String(step.step).padStart(2)}  ${what}${step.ok ? '' : `  ✗ ${why}`}`;
   });
   const record = result.record;
+  if (result.end.code === 'no_answer' || result.end.code === 'after_end')
+    lines.push(`    ✗ ${result.end.code}: ${result.end.says}`);
   lines.push(
     `${role.id} ${record.outcome} on the fake engine, ${record.toolCalls.length} tool ${record.toolCalls.length === 1 ? 'call' : 'calls'}, rendering ${record.rendering.slice(0, 12)}.`,
   );
-  return { code, out: `${lines.join('\n')}\n`, err: '' };
+  const text = `${lines.join('\n')}\n`;
+  return result.ok ? { code, out: text, err: '' } : { code, out: '', err: text };
 }
 
 const EXIT_ONE = new Set(['check', 'validate']);

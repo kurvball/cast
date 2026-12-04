@@ -1,7 +1,8 @@
 import { CastError } from './errors.ts';
-import { hashOf, isObject, type JsonObject, type JsonValue } from './json.ts';
+import { hashOf, type JsonObject, type JsonValue } from './json.ts';
 import type { Role } from './role.ts';
-import { renderFake } from './targets/fake.ts';
+import { schemaValidator } from './schema.ts';
+import { renderFake, type FakeOptions } from './targets/fake.ts';
 import { roleRef, type RoleRef } from './targets/common.ts';
 import { schemaFailures, validate, type Failure } from './validate.ts';
 
@@ -30,7 +31,7 @@ export interface RunRecord {
   readonly ended: string;
   readonly usage: { readonly inputTokens: number; readonly outputTokens: number };
   readonly toolCalls: readonly { readonly name: string; readonly inputHash: string }[];
-  readonly outcome: 'answered' | 'failed';
+  readonly outcome: 'answered' | 'failed' | 'cancelled';
   readonly failures: readonly string[];
 }
 
@@ -46,75 +47,64 @@ export interface Play {
   readonly v: 1;
   readonly ok: boolean;
   readonly steps: readonly PlayedStep[];
+  readonly end: { readonly code: 'answered' | 'failed' | 'no_answer' | 'after_end'; readonly says: string };
+  readonly unplayed: number;
   readonly record: RunRecord;
 }
 
 const DEFAULT_START = '2026-01-01T00:00:00.000Z';
 
 export function readScript(value: unknown): FakeScript {
-  if (!isObject(value) || value.v !== 1 || !Array.isArray(value.steps)) {
+  const valid = schemaValidator('fake-script');
+  if (!valid(value)) {
+    const said = (valid.errors ?? [])
+      .slice(0, 3)
+      .map((error) => `${error.instancePath || 'the script'} ${error.message ?? ''}`)
+      .join('; ');
     throw new CastError(
       'script',
-      'A fake script is {"v": 1, "steps": [...]}: each step a call, an answer or a failure.',
+      `This isn't a fake script ({"v": 1, "steps": [{"call", "input"} | {"answer"} | {"fail", "says"}]}): ${said}.`,
     );
   }
-  value.steps.forEach((step, i) => {
-    const kinds = isObject(step) ? ['call', 'answer', 'fail'].filter((key) => key in step) : [];
-    if (kinds.length !== 1)
-      throw new CastError(
-        'script',
-        `Step ${i + 1} must be one of {"call", "input"}, {"answer"} or {"fail", "says"}.`,
-      );
-    if (isObject(step) && 'call' in step && (typeof step.call !== 'string' || !('input' in step))) {
-      throw new CastError('script', `Step ${i + 1} calls a tool: give its name as "call" and its "input".`);
-    }
-  });
-  return value as unknown as FakeScript;
+  const script = value as FakeScript;
+  if (script.start !== undefined && Number.isNaN(new Date(script.start).getTime())) {
+    throw new CastError('script', `The script's start, "${script.start}", isn't a date and time.`);
+  }
+  return script;
 }
 
-const fail = (code: string, says: string): Failure => ({ code: code as Failure['code'], says });
+const fail = (code: string, says: string): Failure => ({ code, says });
 
-export function play<I>(role: Role<I>, input: I, script: FakeScript): Play {
-  const rendering = renderFake(role, input);
-  const any = role as Role<unknown>;
+export function play<I>(role: Role<I>, input: I, script: FakeScript, options: FakeOptions = {}): Play {
+  if (script.role !== undefined && script.role !== role.id) {
+    throw new CastError('script', `The script is for the role "${script.role}", not "${role.id}".`);
+  }
+  const rendering = renderFake(role, input, options);
   const contract = role.contract;
   const steps: PlayedStep[] = [];
   const toolCalls: { name: string; inputHash: string }[] = [];
   let outcome: 'answered' | 'failed' | null = null;
   let codes: string[] = [];
-  const stop = (step: PlayedStep, result: 'answered' | 'failed') => {
+  const finish = (step: PlayedStep) => {
     steps.push(step);
-    outcome = result;
+    outcome = step.ok ? 'answered' : 'failed';
     codes = step.failures.map((failure) => failure.code);
   };
+  let played = 0;
   for (const [i, step] of script.steps.entries()) {
+    if (outcome !== null) break;
+    played += 1;
     const at = i + 1;
-    if (outcome !== null) {
-      stop(
-        {
-          step: at,
-          kind: 'fail',
-          ok: false,
-          failures: [fail('after_end', 'A step comes after the run ended.')],
-        },
-        'failed',
-      );
-      break;
-    }
     if ('fail' in step) {
-      stop(
-        {
-          step: at,
-          kind: 'fail',
-          ok: false,
-          failures: [fail(step.fail, step.says ?? 'The script fails here.')],
-        },
-        'failed',
-      );
+      finish({
+        step: at,
+        kind: 'fail',
+        ok: false,
+        failures: [fail(step.fail, step.says ?? 'The script fails here.')],
+      });
       continue;
     }
     if ('answer' in step) {
-      const validation = validate(role, step.answer);
       const failures =
         'endsWith' in contract
           ? [
@@ -123,53 +113,61 @@ export function play<I>(role: Role<I>, input: I, script: FakeScript): Play {
                 `The contract ends with the tool "${contract.endsWith}", not a final answer.`,
               ),
             ]
-          : validation.failures;
-      stop(
-        { step: at, kind: 'answer', ok: failures.length === 0, failures },
-        failures.length === 0 ? 'answered' : 'failed',
-      );
+          : validate(role, step.answer).failures;
+      finish({ step: at, kind: 'answer', ok: failures.length === 0, failures });
       continue;
     }
-    const declared = role.tools.find((candidate) => candidate.name === step.call);
     toolCalls.push({ name: step.call, inputHash: hashOf(step.input) });
+    const declared = role.tools.find((candidate) => candidate.name === step.call);
     if (!declared) {
-      stop(
-        {
-          step: at,
-          kind: 'call',
-          name: step.call,
-          ok: false,
-          failures: [fail('unknown_tool', `The role doesn't declare the tool "${step.call}".`)],
-        },
-        'failed',
-      );
+      finish({
+        step: at,
+        kind: 'call',
+        name: step.call,
+        ok: false,
+        failures: [fail('unknown_tool', `The role doesn't declare the tool "${step.call}".`)],
+      });
       continue;
     }
-    const failures = schemaFailures(declared.inputSchema as JsonObject, step.input);
+    const failures = schemaFailures(
+      declared.inputSchema as JsonObject,
+      step.input,
+      `Role ${role.id}'s tool ${declared.name}`,
+    );
     if (failures.length > 0) {
-      stop({ step: at, kind: 'call', name: step.call, ok: false, failures }, 'failed');
+      finish({ step: at, kind: 'call', name: step.call, ok: false, failures });
       continue;
     }
     steps.push({ step: at, kind: 'call', name: step.call, ok: true, failures: [] });
     if ('endsWith' in contract && contract.endsWith === step.call) outcome = 'answered';
   }
-  if (outcome === null) {
+  const unplayed = script.steps.length - played;
+  let end: Play['end'];
+  if (outcome === 'answered' && unplayed > 0) {
+    outcome = 'failed';
+    codes = ['after_end'];
+    end = {
+      code: 'after_end',
+      says: `The run ended at step ${played}, and ${unplayed} more ${unplayed === 1 ? 'step comes' : 'steps come'} after it.`,
+    };
+  } else if (outcome === null && 'none' in contract) {
+    outcome = 'answered';
+    end = { code: 'answered', says: 'The script ended, and the role has no contract to meet.' };
+  } else if (outcome === null) {
     outcome = 'failed';
     codes = ['no_answer'];
-    steps.push({
-      step: script.steps.length + 1,
-      kind: 'fail',
-      ok: false,
-      failures: [fail('no_answer', 'The script ended before the contract was met.')],
-    });
+    end = { code: 'no_answer', says: 'The script ended before the contract was met.' };
+  } else {
+    end =
+      outcome === 'answered'
+        ? { code: 'answered', says: 'The contract was met.' }
+        : { code: 'failed', says: `Step ${played} failed.` };
   }
   const start = new Date(script.start ?? DEFAULT_START);
-  if (Number.isNaN(start.getTime()))
-    throw new CastError('script', `The script's start, "${script.start}", isn't a date and time.`);
-  const ended = new Date(start.getTime() + (script.stepMs ?? 1000) * script.steps.length);
+  const ended = new Date(start.getTime() + (script.stepMs ?? 1000) * played);
   const record: RunRecord = {
     v: 1,
-    role: roleRef(any),
+    role: roleRef(role as Role<unknown>),
     rendering: rendering.hash,
     engine: 'fake',
     model: rendering.model,
@@ -181,5 +179,5 @@ export function play<I>(role: Role<I>, input: I, script: FakeScript): Play {
     outcome,
     failures: codes,
   };
-  return { v: 1, ok: outcome === 'answered', steps, record };
+  return { v: 1, ok: outcome === 'answered', steps, end, unplayed, record };
 }

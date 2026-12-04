@@ -17,6 +17,11 @@
       "failures": []
     }
   ],
+  "end": {
+    "code": "answered",
+    "says": "The contract was met."
+  },
+  "unplayed": 0,
   "record": {
     "v": 1,
     "role": {

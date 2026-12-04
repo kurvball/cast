@@ -11,7 +11,7 @@
       "$ref": "common.schema.json#/$defs/v"
     },
     "role": {
-      "description": "The role it is for, for a reader.",
+      "description": "The role it is for. play refuses the script for another role.",
       "type": "string"
     },
     "start": {
@@ -71,8 +71,12 @@
             "additionalProperties": false,
             "properties": {
               "fail": {
-                "description": "A failure code, such as timeout or refused.",
-                "type": "string"
+                "description": "The script's own failure code, such as timeout or refused. The engine's own codes are refused here, so a reader can tell them apart.",
+                "type": "string",
+                "pattern": "^[a-z][a-z_]*$",
+                "not": {
+                  "enum": ["no_answer", "not_json", "schema", "wrong_tool", "unknown_tool", "after_end"]
+                }
               },
               "says": {
                 "type": "string"
