@@ -1,6 +1,6 @@
 {
   "name": "@kurvball/cast",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "One versioned definition of what each agent is told, rendered exactly for the Claude Code CLI, the Messages API or a fake engine. It runs nothing itself.",
   "keywords": [
