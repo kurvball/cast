@@ -150,7 +150,7 @@ describe('rolecast', () => {
     expect(bad.code).toBe(1);
     expect(valid('validate', bad.out)).toMatchObject({ ok: false, failures: [{ code: 'schema' }] });
     expect((await run('validate', 'idea-summary', 'answers/bad.json')).err).toContain(
-      "doesn't meet idea-summary's contract",
+      "doesn't meet the contract of the role idea-summary",
     );
   });
 

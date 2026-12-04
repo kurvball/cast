@@ -104,7 +104,7 @@ describe('the fake engine', () => {
     expect(() => readScript({ v: 1, steps: [{ fail: 7 }] })).toThrow(/isn't a fake script/);
     expect(() => readScript({ v: 1, steps: [{ fail: 'schema' }] })).toThrow(/isn't a fake script/);
     expect(() => readScript({ v: 1, usage: { inputTokens: -1 }, steps: [] })).toThrow(/isn't a fake script/);
-    expect(() => readScript({ v: 1, start: 'soon', steps: [] })).toThrow(/isn't a date and time/);
+    expect(() => readScript({ v: 1, start: 'tomorrow 5', steps: [] })).toThrow(/isn't a fake script/);
     expect(() => play(worker, { job: 'J' }, readScript({ v: 1, role: 'someone-else', steps: [] }))).toThrow(
       /for the role "someone-else"/,
     );
@@ -121,6 +121,14 @@ describe('the fake engine', () => {
     expect(run([{ fail: 'timeout' }, { call: 'done_it', input: { summary: 'x' } }]).record.failures).toEqual([
       'timeout',
     ]);
+  });
+
+  it('ends a run the script cancels as cancelled, and refuses the engine’s own outcomes as scripted codes', () => {
+    expect(run([{ fail: 'cancelled' }])).toMatchObject({
+      end: { code: 'cancelled' },
+      record: { outcome: 'cancelled', failures: ['cancelled'] },
+    });
+    expect(() => readScript({ v: 1, steps: [{ fail: 'answered' }] })).toThrow(/isn't a fake script/);
   });
 
   it('fails the contract tool called with an input its schema refuses', () => {

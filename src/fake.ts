@@ -47,7 +47,10 @@ export interface Play {
   readonly v: 1;
   readonly ok: boolean;
   readonly steps: readonly PlayedStep[];
-  readonly end: { readonly code: 'answered' | 'failed' | 'no_answer' | 'after_end'; readonly says: string };
+  readonly end: {
+    readonly code: 'answered' | 'failed' | 'cancelled' | 'no_answer' | 'after_end';
+    readonly says: string;
+  };
   readonly unplayed: number;
   readonly record: RunRecord;
 }
@@ -83,11 +86,15 @@ export function play<I>(role: Role<I>, input: I, script: FakeScript, options: Fa
   const contract = role.contract;
   const steps: PlayedStep[] = [];
   const toolCalls: { name: string; inputHash: string }[] = [];
-  let outcome: 'answered' | 'failed' | null = null;
+  let outcome: 'answered' | 'failed' | 'cancelled' | null = null;
   let codes: string[] = [];
   const finish = (step: PlayedStep) => {
     steps.push(step);
-    outcome = step.ok ? 'answered' : 'failed';
+    outcome = step.ok
+      ? 'answered'
+      : step.kind === 'fail' && step.failures[0]?.code === 'cancelled'
+        ? 'cancelled'
+        : 'failed';
     codes = step.failures.map((failure) => failure.code);
   };
   let played = 0;
@@ -157,6 +164,8 @@ export function play<I>(role: Role<I>, input: I, script: FakeScript, options: Fa
     outcome = 'failed';
     codes = ['no_answer'];
     end = { code: 'no_answer', says: 'The script ended before the contract was met.' };
+  } else if ((outcome as string | null) === 'cancelled') {
+    end = { code: 'cancelled', says: `The script cancelled the run at step ${played}.` };
   } else {
     end =
       outcome === 'answered'

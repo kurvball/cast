@@ -7,7 +7,7 @@ const told = [identity('You work.'), task.run((input: { job: string }) => input.
 const examples = [{ name: 'job', input: { job: 'Do it.' } }];
 const make = (spec: Record<string, unknown> & { id: string }): Role<unknown> =>
   role({ version: 1, told, examples, ...spec } as never) as Role<unknown>;
-const rulesOf = (roles: Role<unknown>[], lock: Lock = {}, ignore: string[] = []) =>
+const rulesOf = (roles: Role<unknown>[], lock: Lock = {}, ignore: string[] | Record<string, string[]> = []) =>
   checkRoles(
     roles.map((each) => ({ role: each, file: `${each.id}.ts` })),
     lock,
@@ -60,7 +60,12 @@ describe('check', () => {
     expect(rulesOf([make({ id: 'given', defaults, contract: { schema, providerSchema } })])[0]).not.toContain(
       'error refused-keyword',
     );
-    expect(rulesOf([make({ id: 'later', contract: { schema } })])[0]).toContain('error refused-keyword');
+    expect(rulesOf([make({ id: 'later', contract: { schema } })])[0]).toContain('warning refused-keyword');
+    expect(
+      rulesOf([
+        make({ id: 'native', contract: { schema }, native: { messages: { inference_geo: 'us' } } }),
+      ])[0],
+    ).toContain('error refused-keyword');
     expect(rulesOf([make({ id: 'prompted', contract: { schema, mode: 'prompt' } })])[0]).not.toContain(
       'error refused-keyword',
     );
@@ -109,8 +114,9 @@ describe('check', () => {
   });
 
   it('warns about a declared tool the text never names, outside text with no rule, and text out of stability order', () => {
-    const quiet = make({ id: 'quiet', tools: [shipIt] });
+    const quiet = make({ id: 'quiet', tools: [shipIt], contract: { endsWith: 'ship_it' } });
     expect(rulesOf([quiet])[0]).toContain('warning unnamed-tool');
+    expect(rulesOf([make({ id: 'listed', tools: [shipIt] })])[0]).not.toContain('warning unnamed-tool');
     const open = make({
       id: 'open',
       told: [identity('I.'), task.run((input: { job: string }) => input.job, { outside: true })],
@@ -192,6 +198,26 @@ describe('check', () => {
       told: [group('\n', [identity('I.'), task.run((input: { job: string }) => input.job)])],
     });
     expect(rulesOf([mixed])[0]).toContain('warning order');
+  });
+
+  it('ignores names for one role only, or for every role with "*"', () => {
+    const shipper = make({ id: 'shipper', tools: [shipIt], told: [protocol('Call ship_it.'), ...told] });
+    const talker = make({ id: 'talker', told: [protocol('Never ship_it yourself.'), ...told] });
+    const other = make({ id: 'other', told: [protocol('Then ship_it.'), ...told] });
+    const result = rulesOf([shipper, talker, other], {}, { talker: ['ship_it'] } as never);
+    expect(result[1]).toEqual([]);
+    expect(result[2]).toContain('error undeclared-tool');
+    expect(rulesOf([shipper, talker, other], {}, { '*': ['ship_it'] } as never)[2]).toEqual([]);
+  });
+
+  it('finds an example that renders for no engine', () => {
+    const lost = make({
+      id: 'lost',
+      told: [identity('Only fixed.')],
+      defaults: { effort: 'high' },
+      examples: [{ name: 'e', input: {} }],
+    });
+    expect(rulesOf([lost])[0]).toContain('error renders-nowhere');
   });
 
   it('passes a clean project, and counts errors and warnings', () => {

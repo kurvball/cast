@@ -1,6 +1,7 @@
 ---
 title: Test with the fake engine
 description: Play a scripted run against a role, with no model, and get the same run record every time.
+type: guides
 ---
 
 The fake engine plays a **fake script** against a role: tool calls, then an answer or a failure. It calls no model and
@@ -10,7 +11,7 @@ runs no tool. It checks each step against the role, and returns a run record.
 
 `scripts/finishes.json`:
 
-```json
+```json title="scripts/finishes.json"
 {
   "v": 1,
   "start": "2026-12-03T10:00:00.000Z",
@@ -31,7 +32,9 @@ runs no tool. It checks each step against the role, and returns a run record.
 
 ## Play it
 
-```console
+The following command plays the script against the developer role.
+
+```console title="Terminal"
 $ pnpm exec rolecast play developer --script scripts/finishes.json
  1  calls share_plan
  2  calls hand_in
@@ -43,7 +46,7 @@ It exits 1 when the run fails, and says why on the step that failed: `unknown_to
 
 In a test:
 
-```ts
+```ts title="src/developer.test.ts"
 import { play, readScript } from '@kurvball/cast';
 
 const result = play(developer, input, readScript(script));

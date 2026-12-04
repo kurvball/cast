@@ -150,9 +150,13 @@ async function validateCommand(
   const validation = validate(role, answer);
   const code = validation.ok ? 0 : 1;
   if (asJson) return { code, out: json(validation), err: '' };
-  if (validation.ok) return { code, out: `The answer meets ${role.id}'s contract.\n`, err: '' };
+  if (validation.ok) return { code, out: `The answer meets the contract of the role ${role.id}.\n`, err: '' };
   const lines = validation.failures.map((failure) => `${failure.code}: ${failure.says}`);
-  return { code, out: '', err: `The answer doesn't meet ${role.id}'s contract:\n  ${lines.join('\n  ')}\n` };
+  return {
+    code,
+    out: '',
+    err: `The answer doesn't meet the contract of the role ${role.id}:\n  ${lines.join('\n  ')}\n`,
+  };
 }
 
 async function checkCommand(project: Project, writeTheLock: boolean, asJson: boolean): Promise<Said> {

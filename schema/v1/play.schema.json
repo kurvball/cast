@@ -3,6 +3,7 @@
   "$id": "https://kurvball.github.io/cast/schema/v1/play.schema.json",
   "title": "rolecast play --json",
   "description": "A fake script played against a role on the fake engine: each step, and the run record. It exits 1 when the run fails.",
+  "x-added-in": "unreleased",
   "type": "object",
   "required": ["v", "ok", "steps", "end", "unplayed", "record"],
   "properties": {
@@ -58,12 +59,12 @@
       "$ref": "run.schema.json"
     },
     "end": {
-      "description": "How the run ended: answered, failed (at a step), no_answer (the script ended first) or after_end (steps came after the run ended).",
+      "description": "How the run ended: answered, failed (at a step), cancelled (by the script), no_answer (the script ended first) or after_end (steps came after the run ended).",
       "type": "object",
       "required": ["code", "says"],
       "properties": {
         "code": {
-          "enum": ["answered", "failed", "no_answer", "after_end"]
+          "enum": ["answered", "failed", "cancelled", "no_answer", "after_end"]
         },
         "says": {
           "type": "string"

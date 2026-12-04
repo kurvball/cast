@@ -1,6 +1,7 @@
 ---
 title: Roles and parts
 description: A role is one part an agent plays, built from sections, each with a part and a stability.
+type: concepts
 ---
 
 A **role** is one part an agent plays: a harness's developer session, a reviewer, a product's idea summarizer. It has

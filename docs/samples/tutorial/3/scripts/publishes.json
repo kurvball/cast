@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "role": "notes",
+  "steps": [
+    { "call": "publish_notes", "input": { "notes": "## Added\n\n- Export the board as a spreadsheet." } }
+  ]
+}

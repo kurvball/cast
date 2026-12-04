@@ -39,8 +39,15 @@ export interface Checked {
 }
 
 export interface CheckOptions {
-  readonly ignoreToolNames?: readonly string[];
+  readonly ignoreToolNames?: readonly string[] | Readonly<Record<string, readonly string[]>>;
   readonly tools?: readonly string[];
+}
+
+export function ignoredFor(id: string, ignore: CheckOptions['ignoreToolNames']): Set<string> {
+  if (ignore === undefined) return new Set();
+  if (Array.isArray(ignore)) return new Set(ignore);
+  const byRole = ignore as Readonly<Record<string, readonly string[]>>;
+  return new Set([...(byRole['*'] ?? []), ...(byRole[id] ?? [])]);
 }
 
 export const REFUSED_KEYWORDS = [
@@ -177,7 +184,7 @@ function findingsOf(
   const findings: Finding[] = [];
   const add = (finding: Finding) => findings.push(finding);
   const declared = new Set(role.tools.map((tool) => tool.name));
-  const ignored = new Set(options.ignoreToolNames ?? []);
+  const ignored = ignoredFor(role.id, options.ignoreToolNames);
   if (hasChanging(role.told) && role.examples.length === 0) {
     add({
       rule: 'no-example',
@@ -208,24 +215,24 @@ function findingsOf(
       add({
         rule: 'undeclared-tool',
         level: 'error',
-        says: `The section "${where.section}"${where.example === null ? '' : ` (example "${where.example}")`} names the tool "${name}", which this role doesn't declare: the agent would be told to call a tool it can't.`,
+        says: `The section "${where.section}"${where.example === null ? '' : ` (example "${where.example}")`} names the tool "${name}", ${declared.has(name) ? "on a server that isn't its tool server" : "which this role doesn't declare"}: the agent would be told to call a tool it can't.`,
         tool: name,
         section: where.section,
         ...(where.example === null ? {} : { example: where.example }),
       });
     }
   }
-  for (const name of [...declared].sort()) {
-    if (!ignored.has(name) && !seen.some((each) => mentions(each.text, name, true))) {
+  const contract = role.contract;
+  if ('endsWith' in contract && declared.has(contract.endsWith) && !ignored.has(contract.endsWith)) {
+    if (!seen.some((each) => mentions(each.text, contract.endsWith, true))) {
       add({
         rule: 'unnamed-tool',
         level: 'warning',
-        says: `It declares the tool "${name}", and its text never names it.`,
-        tool: name,
+        says: `Its contract ends with the tool "${contract.endsWith}", and its text never tells the agent so.`,
+        tool: contract.endsWith,
       });
     }
   }
-  const contract = role.contract;
   if ('endsWith' in contract && !declared.has(contract.endsWith)) {
     add({
       rule: 'contract-tool',
@@ -235,6 +242,7 @@ function findingsOf(
     });
   }
   for (const example of role.examples) {
+    const refusals: string[] = [];
     const unstable = TARGETS.filter((target) => {
       try {
         return (
@@ -242,10 +250,21 @@ function findingsOf(
           JSON.stringify(render(role, example.input, target))
         );
       } catch (caught) {
-        if (caught instanceof CastError && caught.code === 'render') return false;
+        if (caught instanceof CastError && caught.code === 'render') {
+          refusals.push(`${target}: ${caught.message}`);
+          return false;
+        }
         throw caught;
       }
     });
+    if (refusals.filter((refusal) => !refusal.startsWith('fake:')).length === TARGETS.length - 1) {
+      add({
+        rule: 'renders-nowhere',
+        level: 'error',
+        says: `The example "${example.name}" renders for neither Claude Code nor the Messages API. ${refusals.join(' ')}`,
+        example: example.name,
+      });
+    }
     if (unstable.length > 0) {
       add({
         rule: 'unstable',
@@ -258,11 +277,15 @@ function findingsOf(
   }
   if ('schema' in contract && contract.mode !== 'prompt' && hasRun(role.told)) {
     const refused = refusedKeywords(contract.providerSchema ?? contract.schema);
+    const forMessages =
+      (role.defaults.model !== undefined && role.defaults.maxTokens !== undefined) ||
+      contract.providerSchema !== undefined ||
+      role.native.messages !== undefined;
     if (refused.length > 0) {
       add({
         rule: 'refused-keyword',
-        level: 'error',
-        says: `The schema it sends as output_config.format holds what the Messages API refuses: ${refused.join('; ')}. Give a providerSchema.`,
+        level: forMessages ? 'error' : 'warning',
+        says: `The schema it would send as output_config.format holds what the Messages API refuses: ${refused.join('; ')}. Give a providerSchema${forMessages ? '' : ' if this role is ever rendered for the Messages API'}.`,
         target: 'messages',
       });
     }

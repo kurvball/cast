@@ -121,7 +121,7 @@ export function renderClaudeCode<I>(
   if (effort !== undefined && model === undefined) {
     throw new CastError(
       'render',
-      `Role ${role.id}: an effort needs a model, since claude takes --effort only beside --model.`,
+      `Role ${role.id}: an effort needs a model: Cast renders --effort only beside --model.`,
     );
   }
   if (launch.toolServerConfig !== undefined && role.toolServer === null) {

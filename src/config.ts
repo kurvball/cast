@@ -8,7 +8,10 @@ import { isRole, type Role } from './role.ts';
 export interface CastConfig {
   roles: readonly string[];
   lock?: string;
-  check?: { tools?: readonly string[]; ignoreToolNames?: readonly string[] };
+  check?: {
+    tools?: readonly string[];
+    ignoreToolNames?: readonly string[] | Readonly<Record<string, readonly string[]>>;
+  };
 }
 
 export interface Project {
@@ -77,8 +80,17 @@ function settle(value: unknown, file: string): CastConfig {
         problems.push(
           '`check.tools` is a list of every tool name your product runs, so check can find one a role names and lacks.',
         );
-      if (!names('ignoreToolNames'))
-        problems.push('`check.ignoreToolNames` is a list of tool names `check` never looks for in text.');
+      const ignore = check.ignoreToolNames;
+      const lists = (list: unknown) => Array.isArray(list) && list.every((name) => typeof name === 'string');
+      if (
+        ignore !== undefined &&
+        !lists(ignore) &&
+        !(isObject(ignore) && Object.values(ignore).every(lists))
+      ) {
+        problems.push(
+          '`check.ignoreToolNames` is a list of tool names `check` never looks for in text, or one list per role id ("*" for every role).',
+        );
+      }
     }
   }
   if (problems.length > 0)

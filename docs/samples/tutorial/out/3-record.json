@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "role": {
+    "id": "notes",
+    "version": 2,
+    "hash": "19c68e0a863978334500a23ed55baa2080ef394595d7301f460f8f1449a3388d"
+  },
+  "rendering": "d337a7948b1514f7fa8e74755ff72bd127c22825b135b383e77893eb2eb46901",
+  "engine": "fake",
+  "model": "claude-haiku-5-5",
+  "effort": "low",
+  "started": "2026-01-01T00:00:00.000Z",
+  "ended": "2026-01-01T00:00:01.000Z",
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0
+  },
+  "toolCalls": [
+    {
+      "name": "save_notes",
+      "inputHash": "cb4f1eae43ad32722e46c47cbb75dd98cd6234fb68dab1209cdd90bfc2a2be77"
+    }
+  ],
+  "outcome": "answered",
+  "failures": []
+}

@@ -3,6 +3,7 @@
   "$id": "https://kurvball.github.io/cast/schema/v1/render.schema.json",
   "title": "rolecast render --json",
   "description": "A role rendered for one engine. Cast sends nothing; the product sends it.",
+  "x-added-in": "0.2.0",
   "type": "object",
   "required": ["v", "target", "role", "hash", "sections"],
   "properties": {
@@ -39,7 +40,8 @@
     },
     "firstMessage": {
       "description": "claude-code: the first message, the last argument after --.",
-      "type": "string"
+      "type": "string",
+      "x-added-in": "unreleased"
     },
     "systemPrompt": {
       "description": "claude-code, when asked: the fixed and per-project sections, for --append-system-prompt or --system-prompt.",
@@ -52,14 +54,16 @@
         "text": {
           "type": "string"
         }
-      }
+      },
+      "x-added-in": "unreleased"
     },
     "args": {
       "description": "claude-code: the arguments for claude, from the first flag to the message.",
       "type": "array",
       "items": {
         "type": "string"
-      }
+      },
+      "x-added-in": "unreleased"
     },
     "text": {
       "description": "fake: the fixed and per-project text, and the per-run text.",
@@ -72,7 +76,8 @@
         "run": {
           "type": ["string", "null"]
         }
-      }
+      },
+      "x-added-in": "unreleased"
     },
     "tools": {
       "description": "fake: each tool's name and input schema.",
@@ -80,19 +85,23 @@
       "items": {
         "type": "object",
         "required": ["name", "inputSchema"]
-      }
+      },
+      "x-added-in": "unreleased"
     },
     "contract": {
       "description": "fake: the role's contract.",
-      "type": "object"
+      "type": "object",
+      "x-added-in": "unreleased"
     },
     "model": {
       "description": "fake: the model, if the role or the options give one.",
-      "type": ["string", "null"]
+      "type": ["string", "null"],
+      "x-added-in": "unreleased"
     },
     "effort": {
       "description": "fake: the effort, if the role or the options give one.",
-      "type": ["string", "null"]
+      "type": ["string", "null"],
+      "x-added-in": "unreleased"
     }
   },
   "allOf": [

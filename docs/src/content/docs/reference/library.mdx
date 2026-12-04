@@ -1,0 +1,153 @@
+---
+title: Library API
+description: What @kurvball/cast exports, each with its type, the version it arrived in, and an example.
+type: reference
+---
+
+import Since from '../../../components/Since.astro';
+
+Every export comes from the package's root:
+
+```ts title="src/agents.ts"
+import { render, role, task } from '@kurvball/cast';
+```
+
+## role
+
+<Since v="0.2.0" />
+
+`role(spec): Role`. Makes a role from its `id`, `version`, `told`, and optional `join`, `end`, `tools`, `toolServer`,
+`contract`, `defaults`, `native` and `examples`, then computes its hash. A malformed spec throws a `CastError` whose code
+is `role`, in plain words.
+
+```ts title="roles/greeter.ts"
+export const greeter = role({ id: 'greeter', version: 1, told: [identity('You greet people.')] });
+```
+
+See also [Roles and parts](/concepts/roles/).
+
+## identity, protocol, rules, knowledge, task
+
+<Since v="0.2.0" />
+
+`part(text, options?)` makes a fixed section; `part.project(fn, options?)` and `part.run(fn, options?)` make a section
+written per project or per run from the role's input. A function that returns `null` leaves its section out. The
+options are `name`, `outside` and `outsideIsData`.
+
+```ts title="roles/greeter.ts"
+task.run((input: { name: string }) => `Greet ${input.name}.`, { outside: true });
+```
+
+## group
+
+<Since v="0.2.0" />
+
+`group(join, sections)`. Nests sections, joined by their own text.
+
+```ts title="roles/developer.ts"
+group('\n', [protocol('## How to work'), protocol('1. Plan before you edit.')]);
+```
+
+## tool
+
+<Since v="0.2.0" />
+
+`tool({ name, description, inputSchema, strict? })`. A tool the role declares, described once.
+
+```ts title="roles/notes.ts"
+const saveNotes = tool({
+  name: 'save_notes',
+  description: 'Saves the notes.',
+  inputSchema: { type: 'object' },
+});
+```
+
+## render
+
+<Since v="0.2.0" />
+
+`render(role, input, target, options?)`. The role for one engine, sent nowhere. `target` is `'messages'` (since 0.2.0),
+or `'claude-code'` or `'fake'` (unreleased). `options` holds one object per target.
+
+```ts title="src/send.ts"
+const { body, hash } = render(notes, { version: '2.4.0', changes: [] }, 'messages');
+```
+
+See also [Render for the Messages API](/guides/messages/) and [Render for Claude Code](/guides/claude-code/).
+
+## validate
+
+<Since v="0.2.0" />
+
+`validate(role, answer): Validation`. Whether an answer, or a final tool call `{tool, input}`, meets the contract,
+with failure codes and JSON pointers.
+
+```ts title="src/answer.ts"
+const { ok, failures } = validate(notes, '{"notes": "## Added"}');
+```
+
+## play, readScript
+
+<Since v="unreleased" />
+
+`play(role, input, readScript(json), options?): Play`. Plays a fake script on the fake engine, and returns each step,
+how the run ended, and its run record.
+
+```ts title="src/notes.test.ts"
+const { record } = play(notes, input, readScript(JSON.parse(script)));
+```
+
+See also [Test with the fake engine](/guides/fake/).
+
+## checkRoles
+
+<Since v="unreleased" />
+
+`checkRoles(roles, lock, options?): CheckResult`. What `rolecast check` runs, as a function: each role's findings.
+
+```ts title="src/check.ts"
+const result = checkRoles([{ role: notes, file: 'roles/notes.ts' }], readLock('cast.lock.json'));
+```
+
+## toolsOf
+
+<Since v="unreleased" />
+
+`toolsOf(role)`. The role's tools as `{name, description, inputSchema}`, for the MCP server that serves them.
+
+```ts title="src/tool-server.ts"
+for (const { name, description, inputSchema } of toolsOf(notes)) server.tool(name, description, inputSchema);
+```
+
+## readLock, writeLock, lockStateOf
+
+<Since v="0.2.0" />
+
+The lock file, `cast.lock.json`: read it, write it, and tell a role's state against it (`locked`, `new`, `raised`,
+`unraised` or `lowered`).
+
+```ts title="src/lock.ts"
+const state = lockStateOf(readLock('cast.lock.json'), notes);
+```
+
+## canonical, hashOf, sha256
+
+<Since v="0.2.0" />
+
+The canonical JSON and the hashes Cast uses. `canonical` sorts keys by UTF-16 code unit and refuses what JSON can't
+hold.
+
+```ts title="src/hash.ts"
+const same = hashOf({ a: 1, b: 2 }) === hashOf({ b: 2, a: 1 });
+```
+
+## defineConfig, CastError, VERSION
+
+<Since v="0.2.0" />
+
+`defineConfig` types `cast.config.ts`. `CastError` is what Cast throws; its `code` is the refusal's code. `VERSION` is
+Cast's version (since 0.1.0).
+
+```ts title="cast.config.ts"
+export default defineConfig({ roles: ['roles/*.ts'] });
+```

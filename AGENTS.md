@@ -22,6 +22,15 @@ If you are an agent working for someone who doesn't maintain Cast:
   send them. CI checks both again, on every edit. No workflow reads comments, reviews, discussion posts or a release
   note edited by hand: pass each through `--stdin` before you post it.
 
+## Docs
+
+- A change users see, run or read changes its docs in the same pull request.
+- Write to [docs/STYLE.md](docs/STYLE.md): a page type in the frontmatter, "you", present tense, a title on every code
+  block and a full sentence before it. `node scripts/docs-check.ts` checks what it can.
+- Paste output from a real run, never invented output. A sample longer than one command goes in `docs/samples/`, where
+  a test runs it.
+- Never edit a generated page (`reference/cli.mdx`, `reference/json.mdx`, `changelog.mdx`): edit its source.
+
 ## Versions and releases
 
 - Every change adds a changeset, without prompts: `pnpm changeset add --patch @kurvball/cast -m "What changed, for

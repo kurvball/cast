@@ -1,6 +1,7 @@
 ---
 title: Versions and releases
 description: What counts as a breaking change in Cast, and how a version is released.
+type: reference
 ---
 
 Cast follows [semantic versioning](https://semver.org/spec/v2.0.0.html). Products compare what it renders byte for

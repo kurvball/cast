@@ -3,6 +3,7 @@
   "$id": "https://kurvball.github.io/cast/schema/v1/input.schema.json",
   "title": "The file rolecast render --input reads",
   "description": "The role's input, and the render options per target.",
+  "x-added-in": "0.2.0",
   "type": "object",
   "required": ["v", "input"],
   "additionalProperties": false,
@@ -40,7 +41,8 @@
                 {
                   "type": "object"
                 }
-              ]
+              ],
+              "x-added-in": "0.2.0"
             }
           }
         },
@@ -85,7 +87,8 @@
                 }
               }
             }
-          }
+          },
+          "x-added-in": "unreleased"
         },
         "fake": {
           "type": "object",
@@ -97,7 +100,8 @@
             "effort": {
               "type": "string"
             }
-          }
+          },
+          "x-added-in": "unreleased"
         }
       }
     }

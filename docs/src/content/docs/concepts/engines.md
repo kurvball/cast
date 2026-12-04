@@ -1,6 +1,7 @@
 ---
 title: Renderings and engines
 description: The three targets Cast renders for, what each gives, and what stays the product's.
+type: concepts
 ---
 
 A rendering is what one engine takes, in that engine's own form. Cast renders for three:

@@ -1,6 +1,7 @@
 ---
 title: Render for Claude Code
 description: The first message and the arguments a product starts the claude command with, from one role.
+type: guides
 ---
 
 `render(role, input, 'claude-code', options)` returns what a product needs to start an interactive `claude` session,
@@ -32,7 +33,7 @@ last argument, after `--`. Claude Code reads it as the session's first user mess
 The **launch values** change with every session (a settings file, an MCP config with a fresh token), so they come
 from the product at render time:
 
-```ts
+```ts title="src/start-session.ts"
 const rendering = render(developer, input, 'claude-code', {
   'claude-code': {
     launch: {
@@ -64,7 +65,7 @@ the tool settings. It leaves out the launch values, so two sessions of one role 
 
 A role's tools are described once, on the role. A product's MCP server serves the same definitions:
 
-```ts
+```ts title="src/tool-server.ts"
 import { toolsOf } from '@kurvball/cast';
 
 for (const { name, description, inputSchema } of toolsOf(developer))

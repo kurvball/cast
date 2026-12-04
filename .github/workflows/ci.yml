@@ -38,6 +38,11 @@ jobs:
         run: pnpm exec changeset status --since="origin/$BASE"
         env:
           BASE: ${{ github.base_ref }}
+      - name: A major changeset comes with its upgrade-guide entry
+        if: github.event_name == 'pull_request'
+        run: node scripts/upgrade-rule.ts "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

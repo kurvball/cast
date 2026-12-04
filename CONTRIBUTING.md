@@ -79,6 +79,12 @@ Cast was designed beside private projects, and it is meant to be public. No file
 pull request title or body names them. `scripts/private-names.ts` keeps only a SHA-256 hash of each name and fails CI
 when one appears. [AGENTS.md](AGENTS.md) says how to check before you push.
 
+### Docs in the same pull request
+
+A change that users see, run or read changes the docs in the same pull request. [docs/STYLE.md](docs/STYLE.md) says
+how the pages are written, and `pnpm lint` checks what a machine can. A major change also adds its entry to the next
+major's upgrade guide, in `docs/src/content/docs/upgrade/`; CI fails without it.
+
 ### Commit messages
 
 Say what changed, in plain words, as one sentence. No prefixes such as `feat:`, and no ticket numbers. If the title

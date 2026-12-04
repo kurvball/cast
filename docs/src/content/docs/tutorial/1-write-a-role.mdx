@@ -1,0 +1,113 @@
+---
+title: Write and render a role
+description: 'Tutorial unit 1: install Cast, write a role that writes release notes, render it for the Messages API, and validate an answer against it.'
+type: tutorial
+sidebar:
+  label: '1. Write and render a role'
+  order: 1
+---
+
+import { Aside, Code, Steps } from '@astrojs/starlight/components';
+import PackageManagerTabs from '../../../components/PackageManagerTabs.astro';
+import manifest from '../../../../../package.json';
+import config from '../../../../samples/tutorial/1/cast.config.ts?raw';
+import notes from '../../../../samples/tutorial/1/roles/notes.ts?raw';
+import good from '../../../../samples/tutorial/1/answers/good.json?raw';
+import bad from '../../../../samples/tutorial/1/answers/bad.json?raw';
+import list from '../../../../samples/tutorial/out/1-list.txt?raw';
+import rendered from '../../../../samples/tutorial/out/1-render.txt?raw';
+import validGood from '../../../../samples/tutorial/out/1-validate-good.txt?raw';
+import validBad from '../../../../samples/tutorial/out/1-validate-bad.txt?raw';
+
+export const release = `https://github.com/kurvball/cast/releases/download/v${manifest.version}/kurvball-cast-${manifest.version}.tgz`;
+
+In this tutorial, you build one role: an agent that writes the release notes of a version of an app. In this unit,
+you write it, render the request the Messages API takes, and check an answer against it. At the end, the role renders
+and validates:
+
+<Code code={`$ pnpm exec rolecast list\n${list}`} lang="console" title="Terminal" />
+
+## Before you begin
+
+- Node 22.18 or later. It runs the role's TypeScript without a build step.
+- pnpm, npm or Yarn. Each command on these pages shows all three.
+
+<Aside type="caution" title="The command is rolecast">
+  The project and its package are Cast, and the command is `rolecast`. A command named `cast` is already on
+  many machines, and npm's `cast` package is someone else's.
+</Aside>
+
+## Install Cast
+
+<Steps>
+
+1. Make a folder for the project, with a `package.json` whose `type` is `module`.
+
+2. Add Cast as a dev dependency, from its latest release:
+
+   <PackageManagerTabs dev add={release} />
+
+3. Check the command runs:
+
+   <PackageManagerTabs exec="rolecast --version" />
+
+</Steps>
+
+## Write the role
+
+<Steps>
+
+1. Create `cast.config.ts`, at the root of the project. It names the modules that hold roles.
+
+   <Code code={config} lang="ts" title="cast.config.ts" />
+
+2. Create the role in `roles/notes.ts`. It tells the agent who it is, how to group the changes, and that the changes are
+   data, then gives it this version's changes.
+
+   <Code code={notes} lang="ts" title="roles/notes.ts" />
+
+</Steps>
+
+Each entry of `told` is a section, read in order. The first three are fixed text; the last is a function of the
+role's input, written for each run. The `contract` says the answer is JSON with a `notes` string, and the example
+gives the role an input to show.
+
+## Render it
+
+The following command renders the role's example for the Messages API, and prints the request body.
+
+<Code
+  code={`$ pnpm exec rolecast render notes --target messages\n${rendered}`}
+  lang="console"
+  title="Terminal"
+/>
+
+The fixed sections became `system`, and the changes became the user turn. The contract became `output_config.format`.
+Cast sent nothing: your product sends this body to the API.
+
+## Validate an answer
+
+<Steps>
+
+1. Save an answer that meets the contract in `answers/good.json`:
+
+   <Code code={good} lang="json" title="answers/good.json" />
+
+2. Save one that doesn't in `answers/bad.json`:
+
+   <Code code={bad} lang="json" title="answers/bad.json" />
+
+3. Validate both. The first passes, and the second exits with 1 and says why.
+
+   <Code
+     code={`$ pnpm exec rolecast validate notes answers/good.json\n${validGood}$ pnpm exec rolecast validate notes answers/bad.json\n${validBad}`}
+     lang="console"
+     title="Terminal"
+   />
+
+</Steps>
+
+## Check your work
+
+`rolecast list` shows `notes v1` with its hash, and `rolecast render notes --target messages` prints a body whose
+`system` holds your three fixed lines. Next, [render the same role for Claude Code](/tutorial/2-render-for-claude-code/).

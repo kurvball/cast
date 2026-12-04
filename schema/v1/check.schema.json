@@ -3,6 +3,7 @@
   "$id": "https://kurvball.github.io/cast/schema/v1/check.schema.json",
   "title": "rolecast check --json",
   "description": "Every role checked without a model: errors fail it (exit 1), warnings are listed.",
+  "x-added-in": "unreleased",
   "type": "object",
   "required": ["v", "ok", "errors", "warnings", "roles", "lock"],
   "properties": {
@@ -53,19 +54,20 @@
               "required": ["rule", "level", "says"],
               "properties": {
                 "rule": {
-                  "description": "Errors: undeclared-tool, contract-tool, no-example, unstable, refused-keyword, unraised, lowered. Warnings: unnamed-tool, outside-text, order, provider-schema.",
+                  "description": "Errors: undeclared-tool, contract-tool, no-example, unstable, renders-nowhere, refused-keyword (a warning for a role that never renders for the Messages API), unraised, lowered. Warnings: unnamed-tool (the contract's own tool), outside-text, order, provider-schema.",
                   "enum": [
-                    "undeclared-tool",
                     "contract-tool",
-                    "no-example",
-                    "unstable",
-                    "refused-keyword",
-                    "unraised",
                     "lowered",
-                    "unnamed-tool",
-                    "outside-text",
+                    "no-example",
                     "order",
-                    "provider-schema"
+                    "outside-text",
+                    "provider-schema",
+                    "refused-keyword",
+                    "renders-nowhere",
+                    "undeclared-tool",
+                    "unnamed-tool",
+                    "unraised",
+                    "unstable"
                   ]
                 },
                 "level": {
