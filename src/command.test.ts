@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { command } from './command.ts';
 import { schemaValidator } from './schema.ts';
@@ -10,7 +10,7 @@ import { VERSION } from './version.ts';
 const EXAMPLES = fileURLToPath(new URL('../examples/', import.meta.url));
 const SOURCE = fileURLToPath(new URL('./index.ts', import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), 'cast-command-'));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 const run = (...args: string[]) => command(args, { cwd: EXAMPLES });
 
 function valid(schema: string, out: string): unknown {
@@ -156,7 +156,7 @@ describe('rolecast', () => {
     const roleFile = (word: string, version: number) =>
       writeFileSync(
         join(project, 'roles', `r${version}${word}.ts`),
-        `import { identity, role } from ${JSON.stringify(SOURCE)};\nexport const r = role({ id: 'r', version: ${version}, told: [identity('${word}')] });\n`,
+        `import { identity, role } from ${JSON.stringify(pathToFileURL(SOURCE).href)};\nexport const r = role({ id: 'r', version: ${version}, told: [identity('${word}')] });\n`,
       );
     roleFile('One', 1);
     const locked = await command(['check', '--lock', '--json'], { cwd: project });
@@ -174,7 +174,7 @@ describe('rolecast', () => {
       writeFileSync(
         join(project, 'roles', 'team.ts'),
         [
-          `import { identity, protocol, role, task, tool } from ${JSON.stringify(SOURCE)};`,
+          `import { identity, protocol, role, task, tool } from ${JSON.stringify(pathToFileURL(SOURCE).href)};`,
           "const stop = tool({ name: 'halt_task', description: 'Halts a task.', inputSchema: { type: 'object' } });",
           'const waiting = task.run((input: { waiting: string }) => `## Messages waiting\\n- ${input.waiting}\\nHalt the task with halt_task.`);',
           "const examples = [{ name: 'a message waits', input: { waiting: 'Please stop.' } }];",
@@ -281,7 +281,7 @@ describe('rolecast', () => {
       writeFileSync(
         join(folder, 'roles', 'broken.ts'),
         [
-          `import { identity, role, task } from ${JSON.stringify(SOURCE)};`,
+          `import { identity, role, task } from ${JSON.stringify(pathToFileURL(SOURCE).href)};`,
           "export const broken = role({ id: 'broken', version: 1, told: [identity('I.'), task.run((i: { q: string }) => i.q)],",
           "  contract: { schema: { type: 'strng' } }, examples: [{ name: 'q', input: { q: 'Q' } }] });",
           extra,

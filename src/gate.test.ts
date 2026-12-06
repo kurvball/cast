@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { afterAll, describe, expect, it } from 'vitest';
 import { checkRoles } from './check.ts';
@@ -29,7 +29,7 @@ const ANSWER = JSON.parse(
 ) as object;
 const validAnswer = new Ajv2020({ strict: false, validateFormats: false }).compile(ANSWER);
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-gate-')));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
 const notes = (words: string, version = 1, id = 'notes') =>
   role({
@@ -328,7 +328,7 @@ describe('rolecast check --gate', () => {
     );
     writeFileSync(
       join(top, 'node_modules', '@kurvball', 'cast', 'index.js'),
-      `export * from ${JSON.stringify(SOURCE)};\n`,
+      `export * from ${JSON.stringify(pathToFileURL(SOURCE).href)};\n`,
     );
     writeFileSync(join(top, '.gitignore'), 'node_modules\n');
     writeFileSync(join(project, 'cast.config.mjs'), "export default { roles: ['roles/*.ts'] };\n");

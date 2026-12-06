@@ -1,5 +1,5 @@
 import { CastError } from '../errors.ts';
-import { hashOf, isObject } from '../json.ts';
+import { canonical, hashOf, isObject, type JsonObject } from '../json.ts';
 import { joined, writeTold, type Role } from '../role.ts';
 import type { SystemPromptMode } from './claude-code.ts';
 import { roleRef, sectionRefs, type RoleRef, type SectionRef } from './common.ts';
@@ -17,13 +17,20 @@ export const PERMISSION_MODES = [
   'auto',
 ] as const;
 export type PermissionMode = (typeof PERMISSION_MODES)[number];
+export const THINKING_DISPLAYS = ['summarized', 'omitted'] as const;
+export type ThinkingDisplay = (typeof THINKING_DISPLAYS)[number];
+
+export type AgentSdkThinking =
+  | { type: 'adaptive'; display?: ThinkingDisplay }
+  | { type: 'enabled'; budgetTokens?: number; display?: ThinkingDisplay }
+  | { type: 'disabled' };
 
 export type AgentSdkMcpServer =
   | { type?: 'stdio'; command: string; args?: string[]; env?: Record<string, string> }
   | { type: 'sse' | 'http'; url: string; headers?: Record<string, string> };
 
 export interface AgentSdkLaunch {
-  settings?: string;
+  settings?: string | JsonObject;
   toolServer?: AgentSdkMcpServer;
   mcpServers?: Readonly<Record<string, AgentSdkMcpServer>>;
   additionalDirectories?: readonly string[];
@@ -31,7 +38,9 @@ export interface AgentSdkLaunch {
 
 export interface AgentSdkOptions {
   model?: string;
+  fallbackModel?: string;
   effort?: Effort;
+  thinking?: 'adaptive' | AgentSdkThinking;
   systemPrompt?: SystemPromptMode;
   launch?: AgentSdkLaunch;
 }
@@ -41,9 +50,11 @@ export type AgentSdkSystemPrompt = string | { type: 'preset'; preset: 'claude_co
 export interface AgentSdkQueryOptions {
   systemPrompt: AgentSdkSystemPrompt;
   model?: string;
+  fallbackModel?: string;
   effort?: Effort;
+  thinking?: AgentSdkThinking;
   settingSources?: SettingSource[];
-  settings?: string;
+  settings?: string | JsonObject;
   mcpServers?: Record<string, AgentSdkMcpServer>;
   allowedTools?: string[];
   disallowedTools?: string[];
@@ -62,7 +73,7 @@ export interface AgentSdkRendering {
   readonly options: AgentSdkQueryOptions;
 }
 
-const OPTION_KEYS = ['model', 'effort', 'systemPrompt', 'launch'];
+const OPTION_KEYS = ['model', 'fallbackModel', 'effort', 'thinking', 'systemPrompt', 'launch'];
 const LAUNCH_KEYS = ['settings', 'toolServer', 'mcpServers', 'additionalDirectories'];
 
 const SERVER_SHAPE = '{ command, args?, env? } or { type: "sse" | "http", url, headers? }';
@@ -74,6 +85,40 @@ function isServer(value: unknown): boolean {
   return (value.type === 'sse' || value.type === 'http') && typeof value.url === 'string' && value.url !== '';
 }
 
+const THINKING_SHAPE =
+  '"adaptive", or {type: "adaptive", display?}, {type: "enabled", budgetTokens?, display?} or {type: "disabled"}, display being summarized or omitted';
+
+function plainJson<T>(value: T): T | undefined {
+  try {
+    const copy = JSON.parse(JSON.stringify(value)) as T;
+    return canonical(copy) === canonical(value) ? copy : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function thinkingProblem(given: unknown): boolean {
+  if (given === 'adaptive') return false;
+  const thinking = plainJson(given);
+  if (!isObject(thinking)) return true;
+  const keys: Record<string, readonly string[]> = {
+    adaptive: ['type', 'display'],
+    enabled: ['type', 'budgetTokens', 'display'],
+    disabled: ['type'],
+  };
+  const allowed = typeof thinking.type === 'string' ? keys[thinking.type] : undefined;
+  if (allowed === undefined || Object.keys(thinking).some((key) => !allowed.includes(key))) return true;
+  const { budgetTokens, display } = thinking;
+  if (budgetTokens !== undefined && (!Number.isInteger(budgetTokens) || (budgetTokens as number) < 1))
+    return true;
+  return display !== undefined && !(THINKING_DISPLAYS as readonly unknown[]).includes(display);
+}
+
+function settingsFit(settings: unknown): boolean {
+  if (typeof settings === 'string') return settings !== '';
+  return isObject(settings) && plainJson(settings) !== undefined;
+}
+
 function checkOptions(id: string, options: AgentSdkOptions): void {
   const refuse = (says: string): never => {
     throw new CastError('render', `Role ${id}: ${says}`);
@@ -81,8 +126,11 @@ function checkOptions(id: string, options: AgentSdkOptions): void {
   for (const key of Object.keys(options))
     if (!OPTION_KEYS.includes(key))
       refuse(`the agent-sdk options have no \`${key}\`: ${OPTION_KEYS.join(', ')}.`);
-  if (options.model !== undefined && (typeof options.model !== 'string' || options.model === ''))
-    refuse('the agent-sdk option model must be text.');
+  for (const key of ['model', 'fallbackModel'] as const)
+    if (options[key] !== undefined && (typeof options[key] !== 'string' || options[key] === ''))
+      refuse(`the agent-sdk option ${key} must be text.`);
+  if (options.thinking !== undefined && thinkingProblem(options.thinking))
+    refuse(`the agent-sdk option thinking is ${THINKING_SHAPE}.`);
   if (options.effort !== undefined && !(EFFORTS as readonly string[]).includes(options.effort))
     refuse(`the agent-sdk option effort is one of ${EFFORTS.join(', ')}.`);
   if (options.systemPrompt !== undefined && !['none', 'append', 'replace'].includes(options.systemPrompt))
@@ -91,8 +139,10 @@ function checkOptions(id: string, options: AgentSdkOptions): void {
   for (const key of Object.keys(launch))
     if (!LAUNCH_KEYS.includes(key))
       refuse(`the agent-sdk launch values have no \`${key}\`: ${LAUNCH_KEYS.join(', ')}.`);
-  if (launch.settings !== undefined && (typeof launch.settings !== 'string' || launch.settings === ''))
-    refuse("the agent-sdk launch value settings is a settings file's path.");
+  if (launch.settings !== undefined && !settingsFit(launch.settings))
+    refuse(
+      "the agent-sdk launch value settings is a settings file's path, or the settings themselves as an object.",
+    );
   if (launch.toolServer !== undefined && !isServer(launch.toolServer))
     refuse(
       `the agent-sdk launch value toolServer is the role's tool server's config, as an object: ${SERVER_SHAPE}.`,
@@ -154,7 +204,19 @@ export function renderAgentSdk<I>(role: Role<I>, input: I, options: AgentSdkOpti
   if (prompt === '' || (split && prompt === role.end))
     throw new CastError('render', `Role ${role.id}: nothing is left for the prompt, the first user message.`);
   const model = options.model ?? role.defaults.model;
+  const { fallbackModel } = options;
+  if (
+    fallbackModel !== undefined &&
+    model !== undefined &&
+    fallbackModel.split(',').some((each) => each.trim() === model)
+  )
+    throw new CastError(
+      'render',
+      `Role ${role.id}: its fallback model is its model, "${model}": the SDK falls back to another model.`,
+    );
   const effort = options.effort ?? (role.defaults.effort as Effort | undefined);
+  const thinking: AgentSdkThinking | undefined =
+    options.thinking === 'adaptive' ? { type: 'adaptive' } : plainJson(options.thinking);
   if (effort !== undefined && !(EFFORTS as readonly string[]).includes(effort))
     throw new CastError(
       'render',
@@ -196,9 +258,11 @@ export function renderAgentSdk<I>(role: Role<I>, input: I, options: AgentSdkOpti
   const queryOptions: AgentSdkQueryOptions = {
     systemPrompt,
     ...(model === undefined ? {} : { model }),
+    ...(fallbackModel === undefined ? {} : { fallbackModel }),
     ...(effort === undefined ? {} : { effort }),
+    ...(thinking === undefined ? {} : { thinking: plainJson(thinking)! }),
     ...(settingSources === undefined ? {} : { settingSources }),
-    ...(launch.settings === undefined ? {} : { settings: launch.settings }),
+    ...(launch.settings === undefined ? {} : { settings: plainJson(launch.settings)! }),
     ...(Object.keys(mcpServers).length === 0 ? {} : { mcpServers }),
     ...(allowedTools.length === 0 ? {} : { allowedTools }),
     ...(disallowedTools.length === 0 ? {} : { disallowedTools }),
@@ -215,11 +279,13 @@ export function renderAgentSdk<I>(role: Role<I>, input: I, options: AgentSdkOpti
       allowedTools,
       disallowedTools,
       effort: effort ?? null,
+      ...(fallbackModel === undefined ? {} : { fallbackModel }),
       model: model ?? null,
       permissionMode: native.permissionMode ?? null,
       prompt,
       settingSources: settingSources ?? null,
       systemPrompt,
+      ...(thinking === undefined ? {} : { thinking }),
     }),
     sections: sectionRefs(writing.sections),
     prompt,

@@ -56,9 +56,11 @@ export type {
   AgentSdkQueryOptions,
   AgentSdkRendering,
   AgentSdkSystemPrompt,
+  AgentSdkThinking,
   Effort,
   PermissionMode,
   SettingSource,
+  ThinkingDisplay,
 } from './targets/agent-sdk.ts';
 export {
   play,
