@@ -116,14 +116,14 @@
               "description": "The model the SDK falls back to when the model fails: one, or a comma-separated list.",
               "type": "string",
               "minLength": 1,
-              "x-added-in": "unreleased"
+              "x-added-in": "1.8.0"
             },
             "effort": {
               "enum": ["low", "medium", "high", "xhigh", "max"]
             },
             "thinking": {
               "description": "Claude's thinking, as the SDK's ThinkingConfig takes it: \"adaptive\" (short for {\"type\": \"adaptive\"}), {\"type\": \"adaptive\", \"display\"?}, {\"type\": \"enabled\", \"budgetTokens\"?, \"display\"?} or {\"type\": \"disabled\"}, with display \"summarized\" or \"omitted\".",
-              "x-added-in": "unreleased",
+              "x-added-in": "1.8.0",
               "anyOf": [
                 {
                   "const": "adaptive"

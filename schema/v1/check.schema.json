@@ -120,7 +120,7 @@
                 "turn": {
                   "description": "The later turn the finding is in, when it is in one.",
                   "type": "string",
-                  "x-added-in": "unreleased"
+                  "x-added-in": "1.8.0"
                 },
                 "target": {
                   "description": "The target whose rendering showed it.",
