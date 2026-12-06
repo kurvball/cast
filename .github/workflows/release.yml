@@ -18,6 +18,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      id-token: write
     outputs:
       published: ${{ steps.changesets.outputs.published }}
       version: ${{ steps.version.outputs.version }}

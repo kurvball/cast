@@ -17,5 +17,6 @@ A rendering or a hash that changes for the same role and input is a major releas
 was wrong; then the changeset says which renderings change. A JSON shape that changes is a major release and a new
 schema folder, `schema/v2/`.
 
-Each version is a tag `vX.Y.Z` and a GitHub Release with the package's tarball. Cast isn't on npm yet.
+Each version is a tag `vX.Y.Z`, a version of `@kurvball/cast` on npm, published with provenance, and a GitHub Release
+with the package's tarball.
 `RELEASING.md` in the repository says how a release and a hotfix go.

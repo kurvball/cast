@@ -39,13 +39,17 @@ const { body, hash } = render(greeter, { name: 'Grace' }, 'messages');
 
 ## Install
 
-Cast isn't on npm. Each version is a [GitHub Release](https://github.com/kurvball/cast/releases) with the package's
-tarball attached:
+Install Cast from npm, as a dev dependency:
 
 ```sh
-pnpm add -D https://github.com/kurvball/cast/releases/download/v<version>/kurvball-cast-<version>.tgz
+pnpm add -D @kurvball/cast
 pnpm exec rolecast --version
 ```
+
+With npm, `npm install -D @kurvball/cast`, then `npx --no-install rolecast --version`. Each version is published by
+Cast's release workflow with [provenance](https://docs.npmjs.com/generating-provenance-statements): its npm page names
+the commit and the workflow run that built it. Each [GitHub Release](https://github.com/kurvball/cast/releases) also
+carries the package's tarball.
 
 Cast needs Node 22.18 or later. CI checks it on Linux and Windows.
 

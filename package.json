@@ -1,7 +1,6 @@
 {
   "name": "@kurvball/cast",
   "version": "1.8.0",
-  "private": true,
   "description": "One versioned definition of what each agent is told, rendered exactly for the Claude Code CLI, the Messages API or a fake engine. It runs nothing itself.",
   "keywords": [
     "agents",
@@ -43,6 +42,10 @@
     "skill",
     "CHANGELOG.md"
   ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "prepare": "node scripts/hooks-path.ts",
     "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",

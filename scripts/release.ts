@@ -89,6 +89,19 @@ export function releasable(branch: string, main: string = MAIN): boolean {
   return branch === main || branch.startsWith('release/');
 }
 
+export const TRUSTED_PUBLISHING_NPM = '11.5.1';
+
+export function publishesTrusted(npmVersion: string): boolean {
+  const have = npmVersion.trim().split('.').map(Number);
+  const need = TRUSTED_PUBLISHING_NPM.split('.').map(Number);
+  const first = need.findIndex((part, index) => (have[index] ?? 0) !== part);
+  return first === -1 || (have[first] ?? 0) > need[first]!;
+}
+
+export function publishArgs(tarball: string, distTag: string): string[] {
+  return ['publish', tarball, '--tag', distTag, '--access', 'public', '--provenance'];
+}
+
 export function distTagOf(branch: string, version: string, main: string = MAIN): string {
   return branch === main ? 'latest' : `release-${version.split('.')[0]}.x`;
 }
@@ -99,6 +112,14 @@ function release(): void {
   const npm = process.env.NPM_PUBLISH === 'true';
   if (npm && manifest.private) {
     throw new Error('NPM_PUBLISH is on, but package.json says "private": true: take it out to publish.');
+  }
+  if (npm) {
+    const npmVersion = run('npm', ['--version'], { quiet: true });
+    if (!publishesTrusted(npmVersion)) {
+      throw new Error(
+        `npm ${npmVersion} can't publish through trusted publishing: it needs ${TRUSTED_PUBLISHING_NPM} or later, which Node 24 ships.`,
+      );
+    }
   }
   const state = tagState(tag);
   if (state === 'elsewhere') {
@@ -153,7 +174,7 @@ function release(): void {
       act('gh', ['release', 'create', tag, tarball, ...(told === null ? [] : [toldFile]), ...flags]);
     }
     if (npm && !published) {
-      act('npm', ['publish', tarball, '--tag', distTagOf(branch, manifest.version), '--access', 'public']);
+      act('npm', publishArgs(tarball, distTagOf(branch, manifest.version)));
     }
     if (!npm)
       process.stdout.write('npm: off (set the repository variable NPM_PUBLISH to true to publish).\n');
