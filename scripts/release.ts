@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { changelogSection } from './changelog.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -56,22 +56,24 @@ export function previousTag(tag: string): string | null {
   return done.status === 0 ? done.stdout.trim() : null;
 }
 
-export function toldDiffSince(previous: string): string {
+export function toldDiffSince(previous: string, project: string = join(ROOT, 'examples')): string | null {
   const said = attempt(
     process.execPath,
     [
       '--import',
-      join(ROOT, 'scripts', 'self-import.ts'),
+      pathToFileURL(join(ROOT, 'scripts', 'self-import.ts')).href,
       join(ROOT, 'src', 'cli.ts'),
       'diff',
       '--since',
       previous,
     ],
-    join(ROOT, 'examples'),
+    project,
   );
-  if (said.status !== 0)
-    throw new Error(`rolecast diff --since ${previous} failed:\n${said.stderr}${said.stdout}`);
-  return said.stdout;
+  if (said.status === 0) return said.stdout;
+  process.stdout.write(
+    `The told diff since ${previous} failed, so the release goes without it:\n${said.stderr}${said.stdout}\n`,
+  );
+  return null;
 }
 
 export function recordRelease(file: string | undefined, packageName: string, tag: string | null): void {
@@ -131,14 +133,15 @@ function release(): void {
     );
     const notesFile = join(work, 'notes.md');
     writeFileSync(notesFile, `${notes}\n`);
-    const previous = previousTag(tag);
-    const toldFile = join(work, 'told-diff.md');
-    if (previous !== null) writeFileSync(toldFile, toldDiffSince(previous));
     if (state === 'none') {
       act('git', ['tag', '-a', tag, '-m', `${manifest.name} ${manifest.version}`]);
       act('git', ['push', 'origin', `refs/tags/${tag}`]);
     }
     if (!released) {
+      const previous = previousTag(tag);
+      const told = previous === null ? null : toldDiffSince(previous);
+      const toldFile = join(work, 'told-diff.md');
+      if (told !== null) writeFileSync(toldFile, told);
       const flags = [
         '--title',
         tag,
@@ -147,7 +150,7 @@ function release(): void {
         '--verify-tag',
         `--latest=${branch === MAIN}`,
       ];
-      act('gh', ['release', 'create', tag, tarball, ...(previous === null ? [] : [toldFile]), ...flags]);
+      act('gh', ['release', 'create', tag, tarball, ...(told === null ? [] : [toldFile]), ...flags]);
     }
     if (npm && !published) {
       act('npm', ['publish', tarball, '--tag', distTagOf(branch, manifest.version), '--access', 'public']);

@@ -76,7 +76,7 @@ describe('the gate sample in the check guide, run as written', () => {
     git(project, 'add', '-A');
     git(project, 'commit', '-qm', 'notes removed');
     expect((await command(['diff', '--since', 'HEAD'], { cwd: project })).out).toBe(
-      '# What agents are told, since HEAD\n\nNo role changed what its agent is told.\n',
+      '# What agents are told, since `HEAD`\n\nNo role changed what its agent is told.\n',
     );
     expect(await command(['diff'], { cwd: project })).toMatchObject({
       code: 2,

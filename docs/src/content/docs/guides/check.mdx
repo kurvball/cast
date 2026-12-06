@@ -144,12 +144,12 @@ length.
 2. Run `rolecast diff --since <the last release's tag> > told-diff.md` in the project.
 3. Attach `told-diff.md` to the release, or add it to the release's notes.
 
-The following run is on the branch from the gate above, compared with its base:
+The following run is on the change from the gate above, before it is committed, compared with `HEAD`:
 
 <Code code={`$ pnpm exec rolecast diff --since HEAD\n${toldDiff}`} lang="console" title="Terminal" />
 
 - It lists each role added, changed or removed, with its versions, then a diff of each example whose text changed,
-  named by its turn when it is a later turn's.
+  named by its turn when it is a later turn's. A role added or removed shows each example's text in full.
 - It compares as `--gate --since` does: where your branch left that commit, checked out inside the project and
   removed after. It writes nothing else.
 - With nothing changed, it says `No role changed what its agent is told.` under its title.

@@ -1,4 +1,4 @@
-# What agents are told, since HEAD
+# What agents are told, since `HEAD`
 
 1 role changed.
 

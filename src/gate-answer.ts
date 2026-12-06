@@ -112,7 +112,7 @@ export const fence = (text: string) => {
 export const exampleName = ({ turn, name }: { turn?: string; name: string }) =>
   `${turn === undefined ? '' : `turn "${markdown(turn)}", `}${name === NO_EXAMPLE ? 'its fixed text' : `example "${markdown(name)}"`}`;
 
-const code = (text: string) => `\`${text.replace(/[`\n|]/g, '')}\``;
+export const code = (text: string) => `\`${text.replace(/[`\n|]/g, '')}\``;
 
 const outsideExamples = (change: RoleChange) =>
   change.turns

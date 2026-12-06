@@ -221,11 +221,9 @@ async function gateCommand(project: Project, since: string | undefined, announce
 }
 
 async function diffCommand(project: Project, since: string): Promise<Said> {
-  const changes = changesOf(
-    project.roles.map(({ role, file }) => toldOf(role, path.relative(project.root, file))),
-    await toldAt(project, since),
-  );
-  return { code: 0, out: toldDiff(changes, since), err: '' };
+  const head = project.roles.map(({ role, file }) => toldOf(role, pathIn(project.root, file)));
+  const base = await toldAt(project, since);
+  return { code: 0, out: toldDiff(changesOf(head, base), since, { head, base }), err: '' };
 }
 
 async function importCommand(

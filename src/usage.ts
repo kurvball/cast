@@ -117,7 +117,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     name: 'diff',
     synopsis: 'rolecast diff --since <ref>',
-    says: 'Prints, as Markdown, what each agent is told that changed since a commit, in full: the roles added, changed and removed, and a diff of each example whose text changed. A release attaches it, with --since the last release’s tag. It writes nothing.',
+    says: 'Prints, as Markdown, what each agent is told that changed since a commit, in full: the roles added, changed and removed, and a diff of each example whose text changed. A release can attach it, with --since the last release’s tag. It writes nothing.',
     exits: '0, or 2 when the command, the config, a role or the commit is wrong.',
     since: 'unreleased',
     options: [
