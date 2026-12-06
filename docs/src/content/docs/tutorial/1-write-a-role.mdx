@@ -9,7 +9,6 @@ sidebar:
 
 import { Aside, Code, Steps } from '@astrojs/starlight/components';
 import PackageManagerTabs from '../../../components/PackageManagerTabs.astro';
-import manifest from '../../../../../package.json';
 import config from '../../../../samples/tutorial/1/cast.config.ts?raw';
 import notes from '../../../../samples/tutorial/1/roles/notes.ts?raw';
 import good from '../../../../samples/tutorial/1/answers/good.json?raw';
@@ -18,8 +17,6 @@ import list from '../../../../samples/tutorial/out/1-list.txt?raw';
 import rendered from '../../../../samples/tutorial/out/1-render.txt?raw';
 import validGood from '../../../../samples/tutorial/out/1-validate-good.txt?raw';
 import validBad from '../../../../samples/tutorial/out/1-validate-bad.txt?raw';
-
-export const release = `https://github.com/kurvball/cast/releases/download/v${manifest.version}/kurvball-cast-${manifest.version}.tgz`;
 
 In this tutorial, you build one role: an agent that writes the release notes of a version of an app. In this unit,
 you write it, render the request the Messages API takes, and check an answer against it. At the end, the role renders
@@ -43,9 +40,9 @@ and validates:
 
 1. Make a folder for the project, with a `package.json` whose `type` is `module`.
 
-2. Add Cast as a dev dependency, from its latest release:
+2. Add Cast as a dev dependency, from npm:
 
-   <PackageManagerTabs dev add={release} />
+   <PackageManagerTabs dev add="@kurvball/cast" />
 
 3. Check the command runs:
 

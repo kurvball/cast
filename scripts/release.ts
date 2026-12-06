@@ -89,6 +89,10 @@ export function releasable(branch: string, main: string = MAIN): boolean {
   return branch === main || branch.startsWith('release/');
 }
 
+export function publishArgs(tarball: string, distTag: string): string[] {
+  return ['publish', tarball, '--tag', distTag, '--access', 'public', '--provenance'];
+}
+
 export function distTagOf(branch: string, version: string, main: string = MAIN): string {
   return branch === main ? 'latest' : `release-${version.split('.')[0]}.x`;
 }
@@ -153,7 +157,7 @@ function release(): void {
       act('gh', ['release', 'create', tag, tarball, ...(told === null ? [] : [toldFile]), ...flags]);
     }
     if (npm && !published) {
-      act('npm', ['publish', tarball, '--tag', distTagOf(branch, manifest.version), '--access', 'public']);
+      act('npm', publishArgs(tarball, distTagOf(branch, manifest.version)));
     }
     if (!npm)
       process.stdout.write('npm: off (set the repository variable NPM_PUBLISH to true to publish).\n');

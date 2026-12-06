@@ -1,19 +1,16 @@
 ---
 title: Get started
-description: Install Cast in your project from its latest release, then take the tutorial, a guide or the reference.
+description: Install Cast in your project from npm, then take the tutorial, a guide or the reference.
 type: get-started
 ---
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 import PackageManagerTabs from '../../components/PackageManagerTabs.astro';
-import manifest from '../../../../package.json';
-
-export const release = `https://github.com/kurvball/cast/releases/download/v${manifest.version}/kurvball-cast-${manifest.version}.tgz`;
 
 Cast keeps what an agent is told in one role, and renders it exactly for the engine that runs it. Install it as a dev
-dependency, from its latest release; its command is `rolecast`.
+dependency, from npm; its command is `rolecast`.
 
-<PackageManagerTabs dev add={release} />
+<PackageManagerTabs dev add="@kurvball/cast" />
 
 <CardGrid>
   <LinkCard

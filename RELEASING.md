@@ -14,11 +14,12 @@ own in `.changeset/`, so parallel pull requests never touch the same lines.
 - **A version** follows [semantic versioning](https://semver.org/spec/v2.0.0.html): `major.minor.patch`.
 - **A tag** `vX.Y.Z` on the commit that holds that version.
 - **A GitHub Release** for the tag, its notes the version's section of `CHANGELOG.md`, with the package's tarball
-  (`kurvball-cast-X.Y.Z.tgz`, what `pnpm pack` makes) attached. Installing that tarball is how Cast is installed today.
+  (`kurvball-cast-X.Y.Z.tgz`, what `pnpm pack` makes) attached.
   When there is a previous tag, it also carries `told-diff.md`: what the agents of the roles in `examples/` are told
   that changed since that tag, as `rolecast diff` prints it.
 - **The docs** at https://cast.kurvball.ca, on GitHub Pages, built from the release's tag, once Pages is on.
-- **npm**: written, switched off; see [Switches](#switches).
+- **A version on npm**, `@kurvball/cast`, published with provenance through trusted publishing, once its switch is on;
+  see [Switches](#switches).
 
 The private docs package, `cast-docs`, is never versioned or tagged (`ignore` in `.changeset/config.json`).
 
@@ -121,7 +122,8 @@ A changeset written by hand quotes the scoped name:
      `rolecast diff --since <the previous tag>` in `examples/`, through `scripts/self-import.ts`, so the roles of both
      commits load this checkout's own Cast and compare their words; if that fails, the release goes without it and
      says why;
-   - publishes to npm only when that switch is on, under the dist-tag `latest`, unless that version is there;
+   - publishes the tarball to npm, with provenance, only when that switch is on, under the dist-tag `latest`, unless
+     that version is there;
    - writes the tag to the file `CHANGESETS_OUTPUT` names, as a `git-tag` event, which is how the Changesets action
      learns that something was released (its `published` output);
    - then, from `main` and while `DOCS_PAGES` is `true`, the Release workflow's `docs` job calls `docs.yml` with the
@@ -189,19 +191,38 @@ Both are written into the Release workflow and off until their repository variab
 
 ### npm
 
-1. Make sure the `@kurvball` scope on npm belongs to Kurvball's npm organization, and that the account below may
-   publish to it.
-2. Take `"private": true` out of `package.json` (in a pull request with a changeset).
-3. Add the repository secret `NPM_TOKEN`: an npm granular access token that may publish `@kurvball/cast`. (npm's
-   trusted publishing through OIDC needs no token: then add `id-token: write` to the release job and drop the secret.)
-4. Add the repository variable `NPM_PUBLISH` = `true`.
+Cast publishes to npm as `@kurvball/cast` through npm's [trusted publishing](https://docs.npmjs.com/trusted-publishers):
+the Release workflow proves who it is to npm with a short-lived OpenID Connect token, so no npm token is stored
+anywhere, and every version carries a provenance statement that ties it to the commit and the workflow run that built
+it. `scripts/release.ts` runs `npm publish <tarball> --tag <dist-tag> --access public --provenance`; the release job
+has `id-token: write` and installs npm 11.5.1 or later. Publishing stays off until the repository variable
+`NPM_PUBLISH` is `true`.
 
-The next release publishes `@kurvball/cast` with `npm publish <tarball> --tag latest --access public`, or
-`--tag release-<major>.x` from a `release/*` branch. For npm provenance, which needs a public repository, add
-`--provenance` to that command in `scripts/release.ts`, and `id-token: write` to the release job's permissions.
+Provenance needs a public repository: a publish from a private one fails. To switch npm on, once the repository is
+public, the package's owner on npmjs.com:
 
-While npm is off, the release log warns `Failed to replace env in config: ${NODE_AUTH_TOKEN}`: `setup-node` writes an
-`.npmrc` that reads the token, and there is none. Nothing uses it then.
+1. **Publishes the first version once with a token,** since npm sets up trusted publishing on a package's own settings,
+   and `@kurvball/cast` has none until its first version: create a granular access token that may publish
+   `@kurvball/cast` in the `@kurvball` scope, add it as the repository secret `NPM_TOKEN`, set the repository variable
+   `NPM_PUBLISH` = `true`, and merge the waiting Version Packages pull request (or re-run the Release workflow on the
+   latest Version Packages merge). The release publishes that version, with provenance.
+2. **Links the package to this workflow.** On npmjs.com, the package `@kurvball/cast`, then **Settings › Trusted
+   publishing**: add a GitHub Actions publisher with the organization `kurvball`, the repository `cast`, the workflow
+   `release.yml`, and no environment. Under **Allowed actions**, allow direct publishing with `npm publish`: a
+   publisher added since September 2026 allows only `npm stage publish` until you do, and the release runs
+   `npm publish`. npm drops a new publisher that hasn't published within two days, so add it close to a release, or
+   add it again before the next one.
+3. **Deletes the secret `NPM_TOKEN` and revokes the token:** from then on, trusted publishing needs neither. In the
+   package's **Settings › Publishing access**, "Require two-factor authentication and disallow tokens" then refuses
+   any token, and trusted publishing still works.
+
+Each later release publishes on its own. A release from `main` publishes under the dist-tag `latest`; one from a
+`release/*` branch under `release-<major>.x`. A user installs it with `pnpm add -D @kurvball/cast`, pins a version
+with `@kurvball/cast@1.9.0`, or a line with `@kurvball/cast@^1`, and checks where it came from with
+`npm audit signatures`.
+
+Without the secret `NPM_TOKEN`, the release log warns `Failed to replace env in config: ${NODE_AUTH_TOKEN}`:
+`setup-node` writes an `.npmrc` that reads the token, and there is none. Trusted publishing doesn't use it.
 
 ### The docs on GitHub Pages
 
@@ -246,7 +267,7 @@ Cast is built to go public in place. The day it does, in this order:
    commits only, no force-push or deletion. (GitHub refuses rulesets on a private repository on the org's plan.)
 4. Turn on private vulnerability reporting, Dependabot alerts and secret scanning.
 5. Turn on Pages, its domain and `DOCS_PAGES`, as above.
-6. npm, when the owner decides, as above.
+6. npm: the first version, the trusted publisher and `NPM_PUBLISH`, as above.
 
 ## Without the workflow
 

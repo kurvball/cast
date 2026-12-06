@@ -40,7 +40,8 @@ pnpm changeset --empty
    ignore it. If no dispatched run shows, start them: `gh workflow run ci.yml --ref changeset-release/main`, and the
    same for `names.yml`.
 4. Merge it with a merge commit: `gh pr merge <number> --merge`.
-5. Watch the Release workflow on `main`. It tags `vX.Y.Z` and creates the GitHub Release with the tarball.
+5. Watch the Release workflow on `main`. It tags `vX.Y.Z`, creates the GitHub Release with the tarball, and publishes
+   to npm while `NPM_PUBLISH` is on.
    Confirm: `gh release view vX.Y.Z`. If the run failed or was cancelled, re-run it: every step skips what is
    already done.
 
