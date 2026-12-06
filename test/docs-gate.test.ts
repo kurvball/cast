@@ -19,7 +19,7 @@ const SAMPLE = fileURLToPath(new URL('../docs/samples/guides/gate/', import.meta
 const SOURCE = fileURLToPath(new URL('../src/index.ts', import.meta.url));
 const KEPT = join(SAMPLE, 'out.json');
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-docs-gate-')));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync(

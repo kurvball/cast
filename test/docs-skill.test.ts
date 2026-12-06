@@ -18,7 +18,7 @@ const SAMPLE = fileURLToPath(new URL('../docs/samples/guides/skill/', import.met
 const SOURCE = fileURLToPath(new URL('../src/index.ts', import.meta.url));
 const KEPT = join(SAMPLE, 'SKILL.md');
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-docs-skill-')));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
 describe('the skill sample in the skill guide, run as written', () => {
   it('renders the SKILL.md the guide shows, and imports it back to the same bytes', async () => {

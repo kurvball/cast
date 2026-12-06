@@ -19,7 +19,7 @@ const SOURCE = fileURLToPath(new URL('../src/index.ts', import.meta.url));
 const KEPT_ROLE = join(SAMPLE, 'release-notes.ts');
 const KEPT_OUT = join(SAMPLE, 'out.txt');
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-docs-import-')));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
 describe('the import sample in the import guide, run as written', () => {
   it('writes the role the guide shows, which tells each capture byte for byte', async () => {

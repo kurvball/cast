@@ -18,7 +18,7 @@ import { schemaValidator } from './schema.ts';
 
 const SOURCE = fileURLToPath(new URL('./index.ts', import.meta.url));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-import-')));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
 const captured = (texts: Record<string, string>): Capture[] =>
   Object.entries(texts).map(([name, text]) => ({ name, file: `${name}.txt`, text }));

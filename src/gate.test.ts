@@ -29,7 +29,7 @@ const ANSWER = JSON.parse(
 ) as object;
 const validAnswer = new Ajv2020({ strict: false, validateFormats: false }).compile(ANSWER);
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-gate-')));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
 const notes = (words: string, version = 1, id = 'notes') =>
   role({

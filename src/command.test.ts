@@ -10,7 +10,7 @@ import { VERSION } from './version.ts';
 const EXAMPLES = fileURLToPath(new URL('../examples/', import.meta.url));
 const SOURCE = fileURLToPath(new URL('./index.ts', import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), 'cast-command-'));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 const run = (...args: string[]) => command(args, { cwd: EXAMPLES });
 
 function valid(schema: string, out: string): unknown {

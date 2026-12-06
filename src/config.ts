@@ -137,7 +137,10 @@ export const roleFilesOf = ({ root, config }: Configured): string[] =>
         globSync(pattern, { cwd: root }).map((file) => path.resolve(root, file)),
       ),
     ),
-  ].sort();
+  ].sort((a, b) => {
+    const [x, y] = [pathIn(root, a), pathIn(root, b)];
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
 
 export async function loadProject(cwd: string): Promise<Project> {
   const configured = await configAt(cwd);

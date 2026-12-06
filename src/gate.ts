@@ -86,7 +86,7 @@ function removeCheckout(top: string, dir: string): void {
   try {
     git(top, ['worktree', 'remove', '--force', dir]);
   } catch {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     try {
       git(top, ['worktree', 'prune']);
     } catch {

@@ -15,7 +15,7 @@ const quiet = new PassThrough();
 
 const ajv = new Ajv2020({ strict: false, validateFormats: false });
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-mcp-')));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 const SOURCE = fileURLToPath(new URL('./index.ts', import.meta.url));
 const project = (name: string, roles: Record<string, string>) => {
   const folder = join(scratch, name);

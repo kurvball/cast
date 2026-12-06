@@ -9,7 +9,7 @@ const SAMPLES = fileURLToPath(new URL('../docs/samples/tutorial/', import.meta.u
 const OUT = join(SAMPLES, 'out');
 const WRITE = process.env.CAST_WRITE_GOLDEN === '1';
 const scratch = mkdtempSync(join(tmpdir(), 'cast-tutorial-'));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
 function kept(name: string, text: string): void {
   const file = join(OUT, name);
