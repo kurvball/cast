@@ -4,7 +4,15 @@ import { changelogSection, tidyChangelog } from './changelog.ts';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { distTagOf, previousTag, publishArgs, recordRelease, releasable, toldDiffSince } from './release.ts';
+import {
+  distTagOf,
+  previousTag,
+  publishArgs,
+  publishesTrusted,
+  recordRelease,
+  releasable,
+  toldDiffSince,
+} from './release.ts';
 
 const KEPT = [
   '# Changelog',
@@ -276,6 +284,16 @@ describe('the npm publish', () => {
       'public',
       '--provenance',
     ]);
+  });
+
+  it('needs an npm that publishes through trusted publishing, 11.5.1 or later', () => {
+    expect(publishesTrusted('11.5.1')).toBe(true);
+    expect(publishesTrusted('11.6.0\n')).toBe(true);
+    expect(publishesTrusted('12.0.0')).toBe(true);
+    expect(publishesTrusted('11.10.0')).toBe(true);
+    expect(publishesTrusted('11.5.0')).toBe(false);
+    expect(publishesTrusted('11.3.0')).toBe(false);
+    expect(publishesTrusted('10.9.2')).toBe(false);
   });
 });
 

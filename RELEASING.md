@@ -192,11 +192,11 @@ Both are written into the Release workflow and off until their repository variab
 ### npm
 
 Cast publishes to npm as `@kurvball/cast` through npm's [trusted publishing](https://docs.npmjs.com/trusted-publishers):
-the Release workflow proves who it is to npm with a short-lived OpenID Connect token, so no npm token is stored
-anywhere, and every version carries a provenance statement that ties it to the commit and the workflow run that built
-it. `scripts/release.ts` runs `npm publish <tarball> --tag <dist-tag> --access public --provenance`; the release job
-has `id-token: write` and installs npm 11.5.1 or later. Publishing stays off until the repository variable
-`NPM_PUBLISH` is `true`.
+the Release workflow proves who it is to npm with a short-lived OpenID Connect token, so, once it is set up, no npm
+token is stored anywhere, and every version carries a provenance statement that ties it to the commit and the workflow
+run that built it. `scripts/release.ts` runs `npm publish <tarball> --tag <dist-tag> --access public --provenance`;
+the release job has `id-token: write`, and its Node 24 ships npm 11.5.1 or later, which the script checks before it
+publishes. Publishing stays off until the repository variable `NPM_PUBLISH` is `true`.
 
 Provenance needs a public repository: a publish from a private one fails. To switch npm on, once the repository is
 public, the package's owner on npmjs.com:
@@ -279,4 +279,6 @@ git commit -am "Version Packages (main)" && git push
 pnpm release:publish
 ```
 
-`release:publish` needs `gh` signed in, with the right to push tags and create releases.
+`release:publish` needs `gh` signed in, with the right to push tags and create releases. It never publishes to npm by
+hand: provenance needs the workflow, so leave `NPM_PUBLISH` unset, then re-run the Release workflow on that commit to
+publish the version.

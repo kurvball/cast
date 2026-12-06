@@ -32,8 +32,6 @@ jobs:
           node-version: 24
           cache: pnpm
           registry-url: https://registry.npmjs.org
-      - name: An npm that publishes through trusted publishing (11.5.1 or later)
-        run: npm install --global npm@^11.5.1
       - run: pnpm install --frozen-lockfile
       - run: |
           git config user.name "github-actions[bot]"
