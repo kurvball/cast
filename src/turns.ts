@@ -38,7 +38,7 @@ export function turn<J>(spec: TurnSpec<J>): Turn<J, boolean> {
     throw new CastError('role', 'A turn tells the agent something: give its `told` at least one section.');
   return Object.freeze({
     kind: 'turn',
-    told: Array.isArray(spec.told) ? Object.freeze([...spec.told]) : spec.told,
+    told: Object.freeze([...spec.told]),
     ...(spec.join === undefined ? {} : { join: spec.join }),
     ...(spec.end === undefined ? {} : { end: spec.end }),
     fresh: spec.fresh ?? false,

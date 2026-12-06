@@ -98,9 +98,10 @@ See also [Render for the Messages API](/guides/messages/), [Render for Claude Co
 <Since v="unreleased" />
 
 `renderTurn(role, turn, input, target, options?)`. The role's later turn by that name, for one engine, sent nowhere.
-The turn's name and its input are type-checked. A continuing turn gives the target's turn rendering: `message` for
-`claude-code`, `messages` and `fake`, and `prompt` for `agent-sdk`. A fresh turn gives the target's first-turn
-rendering, with `turn` after `role`. The `skill` target refuses a turn.
+The turn's name, one turn's and not a choice of two, and its input are type-checked. A continuing turn gives the
+target's turn rendering: `message` for `claude-code`, `messages` and `fake`, and `prompt` for `agent-sdk`; it takes no
+`options`, since its conversation has them from its first turn, and refuses any. A fresh turn gives the target's
+first-turn rendering, with `turn` after `role`. The `skill` target refuses a turn.
 
 ```ts title="src/planner-session.ts"
 const { prompt } = renderTurn(planner, 'corrected', { words: 'Smaller.' }, 'agent-sdk');

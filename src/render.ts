@@ -118,7 +118,7 @@ export function renderTurn<I, T extends Turns, K extends keyof T & string>(
       `Cast doesn't render for "${String(target)}". It renders for: ${TARGETS.join(', ')}.`,
     );
   if (!role.turns[turn]!.fresh) {
-    if (Object.keys(options).length > 0)
+    if (Object.keys(options ?? {}).length > 0)
       throw new CastError(
         'render',
         `Role ${role.id}: the turn "${turn}" continues the conversation, which has its options from its first turn, so it takes none.`,
