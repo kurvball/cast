@@ -19,8 +19,9 @@ role, named as the SDK names it.
 3. Call `query({ prompt: rendering.prompt, options })`, and keep `toldLink(rendering)` with the run.
 
 The following function renders the developer role from [Knowledge from Ashlar](/guides/ashlar/) for one session: the
-role's fixed text is appended to Claude Code's own system prompt, and its tool server, `workshop`, is a stdio server
-the launch gives.
+role's fixed text is appended to Claude Code's own system prompt, the agent thinks adaptively and shows a summary of
+its thinking, a second model takes over when the first fails, and the launch gives the settings and the role's tool
+server, `workshop`, a stdio server.
 
 <Code code={agentStart} lang="ts" title="src/agent-start.ts" />
 
@@ -40,16 +41,32 @@ text.
 | `--system-prompt` (`'replace'`)                        | `systemPrompt` as the role's fixed text                                         |
 | `--model`, `--effort`                                  | `model`, `effort`                                                               |
 | `--setting-sources project,local`                      | `settingSources: ['project', 'local']`                                          |
-| `--settings <file>`                                    | `settings`                                                                      |
+| `--settings <file>`                                    | `settings`: the launch's path, or the settings as an object                     |
 | `--mcp-config <files>`                                 | `mcpServers`, each config an object: the launch's `toolServer` and `mcpServers` |
 | `--allowedTools mcp__<toolServer>`, and `allowedTools` | `allowedTools`, with `mcp__<toolServer>` whenever the role has a tool server    |
 | `--disallowedTools a,b`                                | `disallowedTools: ['a', 'b']`                                                   |
 | `--add-dir <dir>`                                      | `additionalDirectories`                                                         |
 | `--permission-mode`                                    | `permissionMode`                                                                |
 
-The hash covers what the agent is told and may do: the prompt, the system prompt, the model, the effort, the setting
-sources, the permission mode and the tools. It leaves out the launch's settings path, servers and folders, which differ
-from machine to machine.
+The hash covers what the agent is told and may do: the prompt, the system prompt, the model, the fallback model, the
+effort, the thinking, the setting sources, the permission mode and the tools. It leaves out the launch: its servers
+and folders, which differ from machine to machine, and its settings, a path or an object. So two launches whose
+settings allow different things share one hash: keep the settings with the run when you need to tell them apart. A
+rendering without a fallback model or thinking keeps the hash it had before Cast rendered them.
+
+## Thinking, a fallback model and settings
+
+The options take three more of the SDK's own:
+
+- `thinking`: the SDK's `ThinkingConfig`. `{ type: 'adaptive' }` lets the model decide how much
+  to think, `{ type: 'enabled', budgetTokens }` gives it a budget, and `{ type: 'disabled' }` turns thinking off where
+  the model allows. `display: 'summarized'` or `'omitted'` says whether the thinking's text comes back. `'adaptive'`
+  is short for `{ type: 'adaptive' }`. The role's `defaults.thinking` is the Messages API's form, and this target
+  doesn't read it: give the thinking here.
+- `fallbackModel`: the model the SDK uses when the model fails, or a comma-separated list of them. The target
+  refuses one that is the model itself.
+- `launch.settings`: the settings themselves as an object, as a settings file holds them, as well
+  as a file's path. Cast copies the object into `options.settings` as given.
 
 ## What stays the host's
 
@@ -58,12 +75,16 @@ from machine to machine.
   `mcpServers` under the role's tool server's name. `mcp__<toolServer>` is already allowed.
 - **Bypassing permissions:** the SDK runs `permissionMode: 'bypassPermissions'` only with
   `allowDangerouslySkipPermissions: true`. Cast renders the mode and never that switch: the host sets it on purpose.
-- **Thinking:** not rendered, as with the CLI target. Set the SDK's `thinking` in the host when you need it.
+- **Asking for permission:** `canUseTool` is a function, so the host decides what the agent may do beyond what the role
+  grants, and asks the person.
 
 ## What the target refuses
 
 - An effort the SDK doesn't take: it takes `low`, `medium`, `high`, `xhigh` and `max`. Unlike the CLI target, it takes
   an effort with no model.
+- A thinking the SDK doesn't take: another `type`, a key its type has no place for (such as `budget_tokens`, the
+  Messages API's spelling), a `budgetTokens` that isn't a whole number from 1, or a `display` other than `summarized`
+  or `omitted`. A fallback model that is the model. Settings that aren't a path or a JSON object.
 - A setting source or a permission mode the SDK doesn't name.
 - A tool server's config that isn't `{ command, args?, env? }` or `{ type: 'sse' | 'http', url, headers? }`, and a
   config for the role's own tool server under `mcpServers` rather than `toolServer`.
