@@ -1,0 +1,8 @@
+name: A later turn that continues the conversation, as rolecast render --turn --json prints it
+describe: What a host reads to send a person's correction into a running conversation, in the Messages API's form. A field that changes here changes for every reader of render.schema.json.
+covers: ['src/command.ts', 'src/render.ts', 'src/role.ts', 'src/targets/turn.ts']
+contract: true
+run: cd contracts/turns && node ../../src/cli.ts render planner --turn corrected --target messages --json > {{output}}/render.json && test -s {{output}}/render.json
+output:
+  file: render.json
+  layout: json

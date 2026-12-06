@@ -1,5 +1,6 @@
 import { CastError } from './errors.ts';
 import { canonical, hashOf, isObject, type JsonObject, type JsonValue } from './json.ts';
+import { turnRole, turnsOf, type Turns } from './turns.ts';
 
 export const PARTS = ['identity', 'protocol', 'rules', 'knowledge', 'task'] as const;
 export const STABILITIES = ['fixed', 'project', 'run'] as const;
@@ -75,7 +76,7 @@ export interface Example<I> {
   readonly input: I;
 }
 
-export interface RoleSpec<I> {
+export interface RoleSpec<I, T extends Turns = {}> {
   id: string;
   version: number;
   told: readonly Told<I>[];
@@ -87,9 +88,10 @@ export interface RoleSpec<I> {
   defaults?: Defaults;
   native?: Native;
   examples?: readonly Example<I>[];
+  turns?: T;
 }
 
-export interface Role<I = never> {
+export interface Role<I = never, T extends Turns = {}> {
   readonly kind: 'role';
   readonly id: string;
   readonly version: number;
@@ -102,6 +104,7 @@ export interface Role<I = never> {
   readonly defaults: Defaults;
   readonly native: Native;
   readonly examples: readonly Example<I>[];
+  readonly turns: T;
   readonly hash: string;
 }
 
@@ -299,10 +302,66 @@ const SPEC_KEYS = [
   'defaults',
   'native',
   'examples',
+  'turns',
 ];
+
+function checkExamples(id: string, examples: readonly unknown[], where: string): void {
+  const seen = new Set<string>();
+  for (const example of examples) {
+    if (!isObject(example) || typeof example.name !== 'string')
+      refuse(id, `each example${where} is {name, input}.`);
+    if (seen.has(example.name)) refuse(id, `two examples${where} are named "${example.name}".`);
+    seen.add(example.name);
+    try {
+      canonical(example.input);
+    } catch (error) {
+      refuse(
+        id,
+        `the example "${example.name}"${where} has an input that isn't JSON: ${(error as Error).message}`,
+      );
+    }
+  }
+}
+
+function checkNames(id: string, told: readonly Told<unknown>[], where: string): void {
+  const seen = new Set<string>();
+  for (const item of sectionsOf(told)) {
+    if (item.name === null) continue;
+    if (AUTO_NAME.test(item.name))
+      refuse(id, `the section name "${item.name}"${where} looks like a name Cast gives; choose another.`);
+    if (seen.has(item.name)) refuse(id, `two sections${where} are named "${item.name}".`);
+    seen.add(item.name);
+  }
+}
+
+const TURN_FIELDS = ['told', 'join', 'end', 'fresh', 'examples'];
+
+function checkTurns(id: string, turns: unknown): void {
+  if (!isObject(turns) || Object.getPrototypeOf(turns) !== Object.prototype)
+    refuse(id, 'its turns are an object of named turns, such as {corrected: turn({told: [...]})}.');
+  for (const [name, each] of Object.entries(turns)) {
+    if (!ID.test(name))
+      refuse(id, `the turn name "${name}" must be lowercase words joined by hyphens, such as "corrected".`);
+    const where = ` of the turn "${name}"`;
+    if (!isObject(each) || each.kind !== 'turn')
+      refuse(id, `the turn "${name}" isn't one: make it with turn({told}).`);
+    const extra = Object.keys(each).find((key) => !['kind', ...TURN_FIELDS].includes(key));
+    if (extra !== undefined) refuse(id, `the turn "${name}" has no \`${extra}\`: ${TURN_FIELDS.join(', ')}.`);
+    if (!Array.isArray(each.told) || each.told.length === 0)
+      refuse(id, `the turn "${name}" tells the agent nothing: give its \`told\` at least one section.`);
+    checkTold(id, each.told as unknown[], `turns.${name}.told`);
+    for (const key of ['join', 'end'] as const)
+      if (each[key] !== undefined && typeof each[key] !== 'string')
+        refuse(id, `the \`${key}\`${where} must be text.`);
+    if (typeof each.fresh !== 'boolean') refuse(id, `the turn "${name}" has fresh true or false.`);
+    if (!Array.isArray(each.examples)) refuse(id, `the examples${where} are a list of {name, input}.`);
+    checkExamples(id, each.examples as unknown[], where);
+    checkNames(id, each.told as Told<unknown>[], where);
+  }
+}
 const TOOL_KEYS = ['name', 'description', 'inputSchema', 'strict'];
 
-function checkSpec<I>(spec: RoleSpec<I>): void {
+function checkSpec<I>(spec: RoleSpec<I, Turns>): void {
   const id = typeof spec.id === 'string' ? spec.id : String(spec.id);
   for (const key of Object.keys(spec)) {
     if (!SPEC_KEYS.includes(key)) refuse(id, `a role has no \`${key}\`: ${SPEC_KEYS.join(', ')}.`);
@@ -329,14 +388,7 @@ function checkSpec<I>(spec: RoleSpec<I>): void {
   for (const key of ['join', 'end'] as const) {
     if (spec[key] !== undefined && typeof spec[key] !== 'string') refuse(id, `its \`${key}\` must be text.`);
   }
-  const seenNames = new Set<string>();
-  for (const item of sectionsOf(spec.told)) {
-    if (item.name === null) continue;
-    if (AUTO_NAME.test(item.name))
-      refuse(id, `the section name "${item.name}" looks like a name Cast gives; choose another.`);
-    if (seenNames.has(item.name)) refuse(id, `two sections are named "${item.name}".`);
-    seenNames.add(item.name);
-  }
+  checkNames(id, spec.told as readonly Told<unknown>[], '');
   const tools = spec.tools ?? [];
   const seenTools = new Set<string>();
   for (const declared of tools) {
@@ -404,17 +456,8 @@ function checkSpec<I>(spec: RoleSpec<I>): void {
   const skill = isObject(spec.native) ? spec.native.skill : undefined;
   const problem = skill === undefined ? null : skillProblem(skill);
   if (problem !== null) refuse(id, problem);
-  const seenExamples = new Set<string>();
-  for (const example of spec.examples ?? []) {
-    if (!isObject(example) || typeof example.name !== 'string') refuse(id, 'each example is {name, input}.');
-    if (seenExamples.has(example.name)) refuse(id, `two examples are named "${example.name}".`);
-    seenExamples.add(example.name);
-    try {
-      canonical(example.input);
-    } catch (error) {
-      refuse(id, `the example "${example.name}" has an input that isn't JSON: ${(error as Error).message}`);
-    }
-  }
+  checkExamples(id, spec.examples ?? [], '');
+  if (spec.turns !== undefined) checkTurns(id, spec.turns);
   if (spec.toolServer !== undefined && !TOOL_NAME.test(spec.toolServer))
     refuse(id, `the tool server "${spec.toolServer}" isn't a valid MCP server name.`);
 }
@@ -449,8 +492,16 @@ function definitionOf<I>(told: readonly Told<I>[], names: readonly string[]): Js
   return walk(told);
 }
 
-export function role<I>(spec: RoleSpec<I>): Role<I> {
-  checkSpec(spec);
+function writtenExamples<I>(played: Role<I, Turns>, examples: readonly Example<I>[]): JsonValue[] {
+  return examples.map((example) => ({
+    input: example.input as JsonValue,
+    name: example.name,
+    sections: writeTold(played, example.input).sections.map(({ name, text }) => ({ name, text })),
+  }));
+}
+
+export function role<I, T extends Turns = {}>(spec: RoleSpec<I, T>): Role<I, T> {
+  checkSpec(spec as RoleSpec<I, Turns>);
   const base = {
     kind: 'role' as const,
     id: spec.id,
@@ -464,14 +515,26 @@ export function role<I>(spec: RoleSpec<I>): Role<I> {
     defaults: frozen(spec.defaults ?? {}),
     native: frozen(spec.native ?? {}),
     examples: Object.freeze([...(spec.examples ?? [])]),
+    turns: Object.freeze({ ...spec.turns }) as T,
     hash: '',
   };
   const names = sectionNames(base.told);
-  const examples = base.examples.map((example) => ({
-    input: example.input as JsonValue,
-    name: example.name,
-    sections: writeTold(base, example.input).sections.map(({ name, text }) => ({ name, text })),
-  }));
+  const examples = writtenExamples(base, base.examples);
+  const turns = Object.fromEntries(
+    turnsOf(base as Role<unknown, Turns>).map(([name, each]) => {
+      const played = turnRole(base as Role<unknown, Turns>, name);
+      return [
+        name,
+        {
+          end: played.end,
+          examples: writtenExamples(played, played.examples),
+          fresh: each.fresh,
+          join: played.join,
+          told: definitionOf(played.told, sectionNames(played.told)),
+        },
+      ];
+    }),
+  );
   const hash = hashOf({
     as: JSON.stringify([base.tools, base.contract, base.defaults, base.native]),
     end: base.end,
@@ -480,6 +543,7 @@ export function role<I>(spec: RoleSpec<I>): Role<I> {
     join: base.join,
     told: definitionOf(base.told, names),
     toolServer: base.toolServer,
+    ...(Object.keys(turns).length === 0 ? {} : { turns }),
     version: base.version,
   });
   return Object.freeze({ ...base, hash });

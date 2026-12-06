@@ -109,10 +109,15 @@ const fence = (text: string) => {
   return '`'.repeat(longest + 1);
 };
 
-const exampleName = (name: string) =>
-  name === NO_EXAMPLE ? 'its fixed text' : `example "${markdown(name)}"`;
+const exampleName = ({ turn, name }: { turn?: string; name: string }) =>
+  `${turn === undefined ? '' : `turn "${markdown(turn)}", `}${name === NO_EXAMPLE ? 'its fixed text' : `example "${markdown(name)}"`}`;
 
 const code = (text: string) => `\`${text.replace(/[`\n|]/g, '')}\``;
+
+const outsideExamples = (change: RoleChange) =>
+  change.turns
+    ? 'its tools, contract, defaults, native options or later turns'
+    : 'its tools, contract, defaults or native options';
 
 function changeLine(change: RoleChange, verdict: Verdict | null): string {
   const announced =
@@ -129,9 +134,7 @@ function changeLine(change: RoleChange, verdict: Verdict | null): string {
       ? `${change.to!.version}, not raised`
       : `${change.from!.version} → ${change.to!.version}`;
   const what =
-    change.examples.length === 0
-      ? 'its tools, contract, defaults or native options'
-      : change.examples.map((example) => exampleName(example.name)).join(', ');
+    change.examples.length === 0 ? outsideExamples(change) : change.examples.map(exampleName).join(', ');
   return `| \`${change.id}\` | ${version} | ${what} |${announced}`;
 }
 
@@ -233,7 +236,7 @@ function detailsOf(
       }
       const diff = lineDiff(example.before, example.after);
       const marks = fence(diff);
-      const block = `**\`${change.id}\`, ${exampleName(example.name)}**\n\n${marks}diff\n${diff}\n${marks}`;
+      const block = `**\`${change.id}\`, ${exampleName(example)}**\n\n${marks}diff\n${diff}\n${marks}`;
       if (budget.fits(block)) budget.add(block);
       else diffsLeft += 1;
     }
@@ -259,7 +262,12 @@ function lineOf(root: string, file: string, word: string): number | undefined {
 }
 
 function idOf(finding: Finding, role: string): string {
-  return [finding.rule, role, finding.tool ?? finding.section ?? finding.description ?? finding.example ?? '']
+  return [
+    finding.rule,
+    role,
+    finding.turn ?? '',
+    finding.tool ?? finding.section ?? finding.description ?? finding.example ?? '',
+  ]
     .filter((part) => part !== '')
     .join(':');
 }
@@ -268,10 +276,11 @@ function toldMessage(change: RoleChange): string {
   if (change.kind === 'added')
     return `A new role: what its agent is told starts here, at version ${change.to!.version}.`;
   if (change.kind === 'removed') return 'The role is gone: no agent is told this any more.';
-  const examples = change.examples.map((example) =>
-    example.name === NO_EXAMPLE ? 'its fixed text' : `"${example.name}"`,
+  const examples = change.examples.map(
+    (example) =>
+      `${example.turn === undefined ? '' : `the turn "${example.turn}", `}${example.name === NO_EXAMPLE ? 'its fixed text' : `"${example.name}"`}`,
   );
-  return `What this role tells its agent changed${examples.length === 0 ? ': its tools, contract, defaults or native options' : ` in ${examples.join(', ')}`}. Version ${change.from!.version === change.to!.version ? `${change.to!.version}, not raised` : `${change.from!.version} → ${change.to!.version}`}.`;
+  return `What this role tells its agent changed${examples.length === 0 ? `: ${outsideExamples(change)}` : ` in ${examples.join(', ')}`}. Version ${change.from!.version === change.to!.version ? `${change.to!.version}, not raised` : `${change.from!.version} → ${change.to!.version}`}.`;
 }
 
 export function gateAnswer(

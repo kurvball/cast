@@ -58,6 +58,29 @@
             "items": {
               "type": "string"
             }
+          },
+          "turns": {
+            "description": "Its later turns, when it has any: each one's name, whether it starts a fresh conversation, and its examples' names.",
+            "type": "array",
+            "x-added-in": "unreleased",
+            "items": {
+              "type": "object",
+              "required": ["name", "fresh", "examples"],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "fresh": {
+                  "type": "boolean"
+                },
+                "examples": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
         }
       }

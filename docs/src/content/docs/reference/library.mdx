@@ -17,7 +17,7 @@ import { render, role, task } from '@kurvball/cast';
 <Since v="0.2.0" />
 
 `role(spec): Role`. Makes a role from its `id`, `version`, `told`, and optional `join`, `end`, `tools`, `toolServer`,
-`contract`, `defaults`, `native` and `examples`, then computes its hash. A malformed spec throws a `CastError` whose code
+`contract`, `defaults`, `native`, `examples` and `turns` <Since v="unreleased" />, then computes its hash. A malformed spec throws a `CastError` whose code
 is `role`, in plain words.
 
 ```ts title="roles/greeter.ts"
@@ -62,6 +62,22 @@ const saveNotes = tool({
 });
 ```
 
+## turn
+
+<Since v="unreleased" />
+
+`turn({ told, join?, end?, fresh?, examples? })`. A later turn of a role, for its `turns`: what the agent is told after
+its first turn. A turn without `fresh` continues the conversation and renders only what it sends; `end` is none unless
+it gives one. A turn with `fresh: true` starts a new conversation, and its `told` is all that conversation hears.
+
+```ts title="roles/planner.ts"
+turns: {
+  corrected: turn({ told: [protocol('The person corrected you.'), task.run((said: Correction) => said.words)] }),
+},
+```
+
+See also [Render a later turn](/guides/turns/).
+
 ## render
 
 <Since v="0.2.0" />
@@ -77,12 +93,28 @@ const { body, hash } = render(notes, { version: '2.4.0', changes: [] }, 'message
 See also [Render for the Messages API](/guides/messages/), [Render for Claude Code](/guides/claude-code/) and
 [Render a role as an agent skill](/guides/skill/).
 
+## renderTurn
+
+<Since v="unreleased" />
+
+`renderTurn(role, turn, input, target, options?)`. The role's later turn by that name, for one engine, sent nowhere.
+The turn's name, one turn's and not a choice of two, and its input are type-checked. A continuing turn gives the
+target's turn rendering: `message` for `claude-code`, `messages` and `fake`, and `prompt` for `agent-sdk`; it takes no
+`options`, since its conversation has them from its first turn, and refuses any. A fresh turn gives the target's
+first-turn rendering, with `turn` after `role`. The `skill` target refuses a turn.
+
+```ts title="src/planner-session.ts"
+const { prompt } = renderTurn(planner, 'corrected', { words: 'Smaller.' }, 'agent-sdk');
+```
+
+See also [Render a later turn](/guides/turns/).
+
 ## toldLink
 
 <Since v="1.1.0" />
 
 `toldLink(rendering)`: what a run record keeps of what its agent was told, `{ role: { id, version, hash }, rendering,
-target }`, from a rendering of any target. Store it with the run, so the run and the words it started from sit side by
+target }`, from a rendering of any target, with `turn` for a later turn <Since v="unreleased" />. Store it with the run, so the run and the words it started from sit side by
 side; the rendering's hash says whether two runs were told the same thing.
 
 ```ts title="src/start-session.ts"
@@ -217,68 +249,77 @@ const target = TARGETS.find((each) => each === process.argv[2]) ?? 'claude-code'
 Every type the package exports, for code that holds a role, a rendering or a result. The table lists them; your
 editor shows each one's fields.
 
-| Type                   | For                   | Added in                 |
-| ---------------------- | --------------------- | ------------------------ |
-| `Role`                 | Roles                 | <Since v="0.2.0" />      |
-| `RoleSpec`             | Roles                 | <Since v="0.2.0" />      |
-| `Told`                 | Roles                 | <Since v="0.2.0" />      |
-| `Section`              | Roles                 | <Since v="0.2.0" />      |
-| `Group`                | Roles                 | <Since v="0.2.0" />      |
-| `SectionOptions`       | Roles                 | <Since v="0.2.0" />      |
-| `Part`                 | Roles                 | <Since v="0.2.0" />      |
-| `Stability`            | Roles                 | <Since v="0.2.0" />      |
-| `Write`                | Roles                 | <Since v="0.2.0" />      |
-| `Example`              | Roles                 | <Since v="0.2.0" />      |
-| `Tool`                 | Roles                 | <Since v="0.2.0" />      |
-| `Contract`             | Roles                 | <Since v="0.2.0" />      |
-| `Defaults`             | Roles                 | <Since v="0.2.0" />      |
-| `Native`               | Roles                 | <Since v="0.2.0" />      |
-| `ClaudeCodeNative`     | Roles                 | <Since v="0.2.0" />      |
-| `SkillNative`          | Roles                 | <Since v="1.7.0" />      |
-| `RoleRef`              | Roles                 | <Since v="0.2.0" />      |
-| `SectionRef`           | Roles                 | <Since v="0.2.0" />      |
-| `Target`               | Renderings            | <Since v="0.2.0" />      |
-| `ToldLink`             | Renderings            | <Since v="1.1.0" />      |
-| `AgentSdkOptions`      | Renderings            | <Since v="1.2.0" />      |
-| `AgentSdkLaunch`       | Renderings            | <Since v="1.2.0" />      |
-| `AgentSdkRendering`    | Renderings            | <Since v="1.2.0" />      |
-| `AgentSdkQueryOptions` | Renderings            | <Since v="1.2.0" />      |
-| `AgentSdkSystemPrompt` | Renderings            | <Since v="1.2.0" />      |
-| `AgentSdkMcpServer`    | Renderings            | <Since v="1.2.0" />      |
-| `AgentSdkThinking`     | Renderings            | <Since v="unreleased" /> |
-| `ThinkingDisplay`      | Renderings            | <Since v="unreleased" /> |
-| `SkillRendering`       | Renderings            | <Since v="1.7.0" />      |
-| `Effort`               | Renderings            | <Since v="1.2.0" />      |
-| `PermissionMode`       | Renderings            | <Since v="1.2.0" />      |
-| `SettingSource`        | Renderings            | <Since v="1.2.0" />      |
-| `Rendering`            | Renderings            | <Since v="0.2.0" />      |
-| `RenderOptions`        | Renderings            | <Since v="0.2.0" />      |
-| `MessagesOptions`      | Renderings            | <Since v="0.2.0" />      |
-| `MessagesRendering`    | Renderings            | <Since v="0.2.0" />      |
-| `ClaudeCodeOptions`    | Renderings            | <Since v="0.3.0" />      |
-| `ClaudeCodeRendering`  | Renderings            | <Since v="0.3.0" />      |
-| `Launch`               | Renderings            | <Since v="0.3.0" />      |
-| `SystemPromptMode`     | Renderings            | <Since v="0.3.0" />      |
-| `FakeOptions`          | Renderings            | <Since v="0.3.0" />      |
-| `FakeRendering`        | Renderings            | <Since v="0.3.0" />      |
-| `FakeTool`             | Renderings            | <Since v="0.3.0" />      |
-| `Validation`           | Answers and fake runs | <Since v="0.2.0" />      |
-| `Failure`              | Answers and fake runs | <Since v="0.2.0" />      |
-| `FailureCode`          | Answers and fake runs | <Since v="0.2.0" />      |
-| `FakeScript`           | Answers and fake runs | <Since v="0.3.0" />      |
-| `FakeStep`             | Answers and fake runs | <Since v="0.3.0" />      |
-| `Play`                 | Answers and fake runs | <Since v="0.3.0" />      |
-| `PlayedStep`           | Answers and fake runs | <Since v="0.3.0" />      |
-| `RunRecord`            | Answers and fake runs | <Since v="0.3.0" />      |
-| `CheckOptions`         | Check and the lock    | <Since v="0.3.0" />      |
-| `CheckResult`          | Check and the lock    | <Since v="0.3.0" />      |
-| `RoleCheck`            | Check and the lock    | <Since v="0.3.0" />      |
-| `Finding`              | Check and the lock    | <Since v="0.3.0" />      |
-| `IgnoredToolName`      | Check and the lock    | <Since v="0.4.0" />      |
-| `Ignored`              | Check and the lock    | <Since v="0.4.0" />      |
-| `Lock`                 | Check and the lock    | <Since v="0.3.0" />      |
-| `LockEntry`            | Check and the lock    | <Since v="0.3.0" />      |
-| `LockState`            | Check and the lock    | <Since v="0.3.0" />      |
-| `CastConfig`           | Config and JSON       | <Since v="0.2.0" />      |
-| `JsonValue`            | Config and JSON       | <Since v="0.2.0" />      |
-| `JsonObject`           | Config and JSON       | <Since v="0.2.0" />      |
+| Type                      | For                   | Added in                 |
+| ------------------------- | --------------------- | ------------------------ |
+| `Role`                    | Roles                 | <Since v="0.2.0" />      |
+| `RoleSpec`                | Roles                 | <Since v="0.2.0" />      |
+| `Turn`                    | Roles                 | <Since v="unreleased" /> |
+| `TurnSpec`                | Roles                 | <Since v="unreleased" /> |
+| `Turns`                   | Roles                 | <Since v="unreleased" /> |
+| `TurnInput`               | Roles                 | <Since v="unreleased" /> |
+| `Told`                    | Roles                 | <Since v="0.2.0" />      |
+| `Section`                 | Roles                 | <Since v="0.2.0" />      |
+| `Group`                   | Roles                 | <Since v="0.2.0" />      |
+| `SectionOptions`          | Roles                 | <Since v="0.2.0" />      |
+| `Part`                    | Roles                 | <Since v="0.2.0" />      |
+| `Stability`               | Roles                 | <Since v="0.2.0" />      |
+| `Write`                   | Roles                 | <Since v="0.2.0" />      |
+| `Example`                 | Roles                 | <Since v="0.2.0" />      |
+| `Tool`                    | Roles                 | <Since v="0.2.0" />      |
+| `Contract`                | Roles                 | <Since v="0.2.0" />      |
+| `Defaults`                | Roles                 | <Since v="0.2.0" />      |
+| `Native`                  | Roles                 | <Since v="0.2.0" />      |
+| `ClaudeCodeNative`        | Roles                 | <Since v="0.2.0" />      |
+| `SkillNative`             | Roles                 | <Since v="1.7.0" />      |
+| `RoleRef`                 | Roles                 | <Since v="0.2.0" />      |
+| `SectionRef`              | Roles                 | <Since v="0.2.0" />      |
+| `Target`                  | Renderings            | <Since v="0.2.0" />      |
+| `ToldLink`                | Renderings            | <Since v="1.1.0" />      |
+| `TurnRendering`           | Renderings            | <Since v="unreleased" /> |
+| `ClaudeCodeTurnRendering` | Renderings            | <Since v="unreleased" /> |
+| `MessagesTurnRendering`   | Renderings            | <Since v="unreleased" /> |
+| `AgentSdkTurnRendering`   | Renderings            | <Since v="unreleased" /> |
+| `FakeTurnRendering`       | Renderings            | <Since v="unreleased" /> |
+| `AgentSdkOptions`         | Renderings            | <Since v="1.2.0" />      |
+| `AgentSdkLaunch`          | Renderings            | <Since v="1.2.0" />      |
+| `AgentSdkRendering`       | Renderings            | <Since v="1.2.0" />      |
+| `AgentSdkQueryOptions`    | Renderings            | <Since v="1.2.0" />      |
+| `AgentSdkSystemPrompt`    | Renderings            | <Since v="1.2.0" />      |
+| `AgentSdkMcpServer`       | Renderings            | <Since v="1.2.0" />      |
+| `AgentSdkThinking`        | Renderings            | <Since v="unreleased" /> |
+| `ThinkingDisplay`         | Renderings            | <Since v="unreleased" /> |
+| `SkillRendering`          | Renderings            | <Since v="1.7.0" />      |
+| `Effort`                  | Renderings            | <Since v="1.2.0" />      |
+| `PermissionMode`          | Renderings            | <Since v="1.2.0" />      |
+| `SettingSource`           | Renderings            | <Since v="1.2.0" />      |
+| `Rendering`               | Renderings            | <Since v="0.2.0" />      |
+| `RenderOptions`           | Renderings            | <Since v="0.2.0" />      |
+| `MessagesOptions`         | Renderings            | <Since v="0.2.0" />      |
+| `MessagesRendering`       | Renderings            | <Since v="0.2.0" />      |
+| `ClaudeCodeOptions`       | Renderings            | <Since v="0.3.0" />      |
+| `ClaudeCodeRendering`     | Renderings            | <Since v="0.3.0" />      |
+| `Launch`                  | Renderings            | <Since v="0.3.0" />      |
+| `SystemPromptMode`        | Renderings            | <Since v="0.3.0" />      |
+| `FakeOptions`             | Renderings            | <Since v="0.3.0" />      |
+| `FakeRendering`           | Renderings            | <Since v="0.3.0" />      |
+| `FakeTool`                | Renderings            | <Since v="0.3.0" />      |
+| `Validation`              | Answers and fake runs | <Since v="0.2.0" />      |
+| `Failure`                 | Answers and fake runs | <Since v="0.2.0" />      |
+| `FailureCode`             | Answers and fake runs | <Since v="0.2.0" />      |
+| `FakeScript`              | Answers and fake runs | <Since v="0.3.0" />      |
+| `FakeStep`                | Answers and fake runs | <Since v="0.3.0" />      |
+| `Play`                    | Answers and fake runs | <Since v="0.3.0" />      |
+| `PlayedStep`              | Answers and fake runs | <Since v="0.3.0" />      |
+| `RunRecord`               | Answers and fake runs | <Since v="0.3.0" />      |
+| `CheckOptions`            | Check and the lock    | <Since v="0.3.0" />      |
+| `CheckResult`             | Check and the lock    | <Since v="0.3.0" />      |
+| `RoleCheck`               | Check and the lock    | <Since v="0.3.0" />      |
+| `Finding`                 | Check and the lock    | <Since v="0.3.0" />      |
+| `IgnoredToolName`         | Check and the lock    | <Since v="0.4.0" />      |
+| `Ignored`                 | Check and the lock    | <Since v="0.4.0" />      |
+| `Lock`                    | Check and the lock    | <Since v="0.3.0" />      |
+| `LockEntry`               | Check and the lock    | <Since v="0.3.0" />      |
+| `LockState`               | Check and the lock    | <Since v="0.3.0" />      |
+| `CastConfig`              | Config and JSON       | <Since v="0.2.0" />      |
+| `JsonValue`               | Config and JSON       | <Since v="0.2.0" />      |
+| `JsonObject`              | Config and JSON       | <Since v="0.2.0" />      |

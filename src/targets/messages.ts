@@ -14,6 +14,7 @@ export interface MessagesRendering {
   readonly v: 1;
   readonly target: 'messages';
   readonly role: RoleRef;
+  readonly turn?: string;
   readonly hash: string;
   readonly sections: readonly SectionRef[];
   readonly request: JsonObject;

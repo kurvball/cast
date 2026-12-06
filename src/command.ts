@@ -10,8 +10,9 @@ import { gateAnswer } from './gate-answer.ts';
 import { play, readScript } from './fake.ts';
 import { importRole } from './import.ts';
 import { lockStateOf, readLock, writeLock } from './lock.ts';
-import { render, TARGETS, type RenderOptions, type Target } from './render.ts';
+import { render, renderTurn, TARGETS, type RenderOptions, type Target } from './render.ts';
 import type { Role } from './role.ts';
+import { turnRole, turnsOf, type Turns } from './turns.ts';
 import { USAGE } from './usage.ts';
 import { schemaValidator } from './schema.ts';
 import { validate } from './validate.ts';
@@ -48,7 +49,12 @@ interface Chosen {
   options: RenderOptions;
 }
 
-function inputFor(role: Role<unknown>, cwd: string, values: ReadonlyMap<string, string>): Chosen {
+function inputFor(
+  role: Role<unknown>,
+  cwd: string,
+  values: ReadonlyMap<string, string>,
+  turn?: string,
+): Chosen {
   const file = values.get('input');
   const example = values.get('example');
   if (file !== undefined && example !== undefined)
@@ -59,7 +65,7 @@ function inputFor(role: Role<unknown>, cwd: string, values: ReadonlyMap<string, 
       const names = role.examples.map((candidate) => `"${candidate.name}"`).join(', ');
       throw new CastError(
         'usage',
-        `Role ${role.id} has no example "${example}". Its examples: ${names || 'none'}.`,
+        `Role ${role.id}${turn === undefined ? '' : `'s turn "${turn}"`} has no example "${example}". Its examples: ${names || 'none'}.`,
       );
     }
     return { input: found.input, options: {} };
@@ -94,6 +100,15 @@ async function list(project: Project, asJson: boolean): Promise<Said> {
     tools: role.tools.map((declared) => declared.name),
     contract: 'schema' in role.contract ? 'schema' : 'endsWith' in role.contract ? 'tool' : 'none',
     examples: role.examples.map((example) => example.name),
+    ...(turnsOf(role).length === 0
+      ? {}
+      : {
+          turns: turnsOf(role).map(([name, each]) => ({
+            name,
+            fresh: each.fresh,
+            examples: each.examples.map((example) => example.name),
+          })),
+        }),
   }));
   if (asJson) return { code: 0, out: json({ v: 1, roles }), err: '' };
   const lines = roles.map(
@@ -123,6 +138,28 @@ async function renderCommand(
     throw new CastError('usage', `--target is one of: ${TARGETS.join(', ')}.`);
   }
   const { role } = roleNamed(project, id);
+  const turn = values.get('turn');
+  if (turn !== undefined) {
+    const { input, options } = inputFor(turnRole(role as Role<unknown, Turns>, turn), cwd, values, turn);
+    const rendering = renderTurn(
+      role as Role<unknown, Turns>,
+      turn,
+      input,
+      target as Exclude<Target, 'skill'>,
+      options,
+    );
+    if (asJson) return { code: 0, out: json(rendering), err: '' };
+    if ('message' in rendering)
+      return {
+        code: 0,
+        out: typeof rendering.message === 'string' ? rendering.message : json(rendering.message),
+        err: '',
+      };
+    if ('prompt' in rendering) return { code: 0, out: rendering.prompt, err: '' };
+    if ('firstMessage' in rendering) return { code: 0, out: rendering.firstMessage, err: '' };
+    if ('body' in rendering) return { code: 0, out: json(rendering.body), err: '' };
+    return { code: 0, out: json(rendering), err: '' };
+  }
   const { input, options } = inputFor(role, cwd, values);
   const rendering = render(role, input, target as Target, options);
   if (asJson) return { code: 0, out: json(rendering), err: '' };
@@ -331,7 +368,7 @@ export async function command(args: readonly string[], context: Context): Promis
       return await list(await loadProject(context.cwd), asJson);
     }
     if (name === 'render') {
-      const parsed = parseArgs(rest, ['target', 'input', 'example'], ['json']);
+      const parsed = parseArgs(rest, ['target', 'turn', 'input', 'example'], ['json']);
       return await renderCommand(
         await loadProject(context.cwd),
         context.cwd,

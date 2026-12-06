@@ -11,6 +11,7 @@ export interface FakeRendering {
   readonly v: 1;
   readonly target: 'fake';
   readonly role: RoleRef;
+  readonly turn?: string;
   readonly hash: string;
   readonly sections: readonly SectionRef[];
   readonly text: { readonly stable: string | null; readonly run: string | null };
