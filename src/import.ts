@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { configAt, importModule, loadProject, roleFilesOf } from './config.ts';
+import { configAt, importModule, loadProject, pathIn, roleFilesOf } from './config.ts';
 import { CastError } from './errors.ts';
 import { isRole, joined, skillProblem, writeTold, type Role, type SkillNative } from './role.ts';
 import { frontmatterOf, renderSkill } from './targets/skill.ts';
@@ -342,7 +342,7 @@ export async function importRole(
   if (existsSync(file))
     throw new CastError(
       'usage',
-      `${path.relative(cwd, file) || file} is already there: Cast writes a new role, never over a file.`,
+      `${pathIn(cwd, file) || file} is already there: Cast writes a new role, never over a file.`,
     );
   if (roleFilesOf(configured).length > 0) {
     const project = await loadProject(cwd);
@@ -354,7 +354,7 @@ export async function importRole(
   const found = skillOf(read);
   const captures = found?.bodies ?? read;
   const plan = planOf(captures);
-  const shown = path.relative(cwd, file) || file;
+  const shown = pathIn(cwd, file) || file;
   let made: string | undefined;
   try {
     made = mkdirSync(path.dirname(file), { recursive: true });
@@ -394,7 +394,7 @@ export async function importRole(
     v: 1,
     ok: examples.every((example) => example.same),
     role: { id, version: written.version, hash: written.hash },
-    file: path.relative(configured.root, file).split(path.sep).join('/'),
+    file: pathIn(configured.root, file),
     inConfig: roleFilesOf(configured).includes(path.resolve(file)),
     skill: found !== null,
     sections: {

@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { command } from '../src/command.ts';
 import { schemaValidator } from '../src/schema.ts';
@@ -19,7 +19,7 @@ import { correction, firstTurn, nextPhase } from '../docs/samples/guides/turns/s
 const SAMPLE = fileURLToPath(new URL('../docs/samples/guides/turns/', import.meta.url));
 const SOURCE = fileURLToPath(new URL('../src/index.ts', import.meta.url));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-docs-turns-')));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
 function kept(name: string, out: string): void {
   const file = join(SAMPLE, name);
@@ -39,7 +39,7 @@ describe('the later-turns guide, run as written', () => {
     );
     writeFileSync(
       join(project, 'node_modules', '@kurvball', 'cast', 'index.js'),
-      `export * from ${JSON.stringify(SOURCE)};\n`,
+      `export * from ${JSON.stringify(pathToFileURL(SOURCE).href)};\n`,
     );
     writeFileSync(join(project, 'cast.config.mjs'), "export default { roles: ['roles/*.ts'] };\n");
     const run = (...args: string[]) => command(args, { cwd: project });

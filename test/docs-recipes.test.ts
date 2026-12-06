@@ -32,10 +32,19 @@ describe('the Agent SDK guide, run as written', () => {
     const input = developer.examples[0]!.input;
     const workshop = { command: 'node', args: ['workshop.mjs'] };
     const start = startOptions(input, '/work', '/usr/bin/claude', workshop);
-    const rendering = render(developer, input, 'agent-sdk', { 'agent-sdk': { systemPrompt: 'append' } });
+    const rendering = render(developer, input, 'agent-sdk', {
+      'agent-sdk': {
+        systemPrompt: 'append',
+        fallbackModel: 'claude-sonnet-5-5',
+        thinking: { type: 'adaptive', display: 'summarized' },
+      },
+    });
     expect(start.prompt).toBe(rendering.prompt);
     expect(start.options).toMatchObject({
       systemPrompt: rendering.options.systemPrompt,
+      fallbackModel: 'claude-sonnet-5-5',
+      thinking: { type: 'adaptive', display: 'summarized' },
+      settings: { permissions: { deny: ['WebFetch'] } },
       mcpServers: { workshop },
       allowedTools: ['mcp__workshop'],
       cwd: '/work',
