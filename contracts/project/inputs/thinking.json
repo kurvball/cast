@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "input": { "question": "Why is the sky blue?" },
+  "options": {
+    "agent-sdk": {
+      "fallbackModel": "claude-sonnet-5-5",
+      "thinking": { "type": "enabled", "budgetTokens": 8000, "display": "summarized" },
+      "launch": {
+        "settings": { "permissions": { "deny": ["WebFetch"] }, "outputStyle": "Explanatory" },
+        "toolServer": { "type": "stdio", "command": "desk-server" }
+      }
+    }
+  }
+}

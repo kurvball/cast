@@ -1,0 +1,8 @@
+name: A role rendered for agent-sdk with thinking, a fallback model and settings as an object
+describe: What a host reads when the agent-sdk options give the SDK's thinking, a fallback model, and the launch's settings as an object rather than a path. A field that changes here changes for every reader of render.schema.json.
+covers: ['src/command.ts', 'src/render.ts', 'src/role.ts', 'src/targets/agent-sdk.ts']
+contract: true
+run: cd contracts/project && node ../../src/cli.ts render answerer --target agent-sdk --input inputs/thinking.json --json > {{output}}/render.json && test -s {{output}}/render.json
+output:
+  file: render.json
+  layout: json
