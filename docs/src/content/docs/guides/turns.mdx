@@ -61,6 +61,7 @@ The `messages` target renders the user message itself, so the following run with
 
 - Its sections are the turn's own. `join` is the turn's, or the role's when the turn gives none.
 - `end` is the turn's own, and none when it gives none: the role's `end` closes the first message, not a later one.
+- It takes no render options: the conversation has them from its first turn, and `renderTurn` refuses any.
 - A turn that writes nothing for an input refuses to render, since there is nothing to send.
 
 ## A turn that starts fresh
@@ -88,7 +89,7 @@ the Agent SDK:
 
 <Code code={session} lang="ts" title="src/planner-session.ts" />
 
-`renderTurn` type-checks the turn's name and its input: a name the role doesn't have, or the first turn's input given to
+`renderTurn` type-checks the turn's name, its input and the target: a name the role doesn't have, a name that may be either of two turns, the `skill` target, or the first turn's input given to
 `corrected`, doesn't compile. For a fresh turn it returns the target's first-turn rendering, and for a continuing one
 the target's turn rendering (`ClaudeCodeTurnRendering`, `MessagesTurnRendering`, `AgentSdkTurnRendering`,
 `FakeTurnRendering`).
@@ -99,7 +100,8 @@ the target's turn rendering (`ClaudeCodeTurnRendering`, `MessagesTurnRendering`,
   changed turn changes the role's hash. A role with no turns keeps the hash it had.
 - **A turn rendering's hash** covers what it renders: for a continuing turn, the message or prompt it sends.
 - **`rolecast check`** reads each turn as it reads the role: a turn with per-run sections and no example, an example
-  that renders nowhere or differently twice, a tool its text names that the role doesn't have, outside text without a
+  that renders nowhere or differently twice, a tool its text names that the role doesn't have, a fresh turn that never
+  names the tool the contract ends with, outside text without a
   rules section that says it is data (the role's or the turn's for a continuing turn, its own for a fresh one), and a
   fresh turn's order. Each finding names its turn.
 - **The gate's told diff** shows each turn example whose text changed, under the turn's name.

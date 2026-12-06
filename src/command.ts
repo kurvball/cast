@@ -141,7 +141,13 @@ async function renderCommand(
   const turn = values.get('turn');
   if (turn !== undefined) {
     const { input, options } = inputFor(turnRole(role as Role<unknown, Turns>, turn), cwd, values, turn);
-    const rendering = renderTurn(role as Role<unknown, Turns>, turn, input, target as Target, options);
+    const rendering = renderTurn(
+      role as Role<unknown, Turns>,
+      turn,
+      input,
+      target as Exclude<Target, 'skill'>,
+      options,
+    );
     if (asJson) return { code: 0, out: json(rendering), err: '' };
     if ('message' in rendering)
       return {

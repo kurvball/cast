@@ -4,7 +4,7 @@ import { renderTurn, TARGETS, type Target } from './render.ts';
 import { sectionsOf, type Role, type Told } from './role.ts';
 import { turnRole, turnsOf, type Turns } from './turns.ts';
 
-const LATER: readonly Target[] = TARGETS.filter((target) => target !== 'skill');
+const LATER = TARGETS.filter((target): target is Exclude<Target, 'skill'> => target !== 'skill');
 
 const changing = (told: readonly Told<unknown>[]): boolean =>
   sectionsOf(told).some((section) => section.stability !== 'fixed');
@@ -12,7 +12,12 @@ const changing = (told: readonly Told<unknown>[]): boolean =>
 const dataSaid = (told: readonly Told<unknown>[]): boolean =>
   sectionsOf(told).some((section) => section.part === 'rules' && section.outsideIsData);
 
-function rendered(role: Role<unknown, Turns>, name: string, input: unknown, target: Target): string {
+function rendered(
+  role: Role<unknown, Turns>,
+  name: string,
+  input: unknown,
+  target: Exclude<Target, 'skill'>,
+): string {
   return JSON.stringify(renderTurn(role, name, input, target));
 }
 

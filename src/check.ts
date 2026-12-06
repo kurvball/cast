@@ -152,13 +152,15 @@ interface Seen {
 }
 
 function placeOf(where: Seen): string {
+  const turn = where.turn === undefined ? '' : ` of the turn "${where.turn}"`;
   const place = where.end
-    ? "The role's end"
+    ? where.turn === undefined
+      ? "The role's end"
+      : `The end${turn}`
     : where.description !== undefined
       ? `The description of the tool "${where.description}"`
-      : `The section "${where.section}"`;
-  const turn = where.turn === undefined ? '' : ` of the turn "${where.turn}"`;
-  return `${place}${turn}${where.example === null ? '' : ` (example "${where.example}")`}`;
+      : `The section "${where.section}"${turn}`;
+  return `${place}${where.example === null ? '' : ` (example "${where.example}")`}`;
 }
 
 function located(where: Seen): Pick<Finding, 'section' | 'end' | 'description' | 'example' | 'turn'> {
@@ -368,7 +370,7 @@ function findingsOf(
   }
   const contract = role.contract;
   if ('endsWith' in contract && declared.has(contract.endsWith)) {
-    const told = seen.filter((each) => each.description === undefined);
+    const told = seen.filter((each) => each.description === undefined && each.turn === undefined);
     if (!told.some((each) => mentions(each.text, contract.endsWith, true))) {
       add({
         rule: 'unnamed-tool',
@@ -376,6 +378,21 @@ function findingsOf(
         says: `Its contract ends with the tool "${contract.endsWith}", and its text never tells the agent so.`,
         tool: contract.endsWith,
       });
+    }
+    for (const [name, each] of turnsOf(role)) {
+      if (!each.fresh) continue;
+      const texts = [
+        ...seen.filter((one) => one.turn === name && one.description === undefined).map((one) => one.text),
+        turnRole(role, name).end,
+      ];
+      if (!texts.some((text) => mentions(text, contract.endsWith, true)))
+        add({
+          rule: 'unnamed-tool',
+          level: 'warning',
+          says: `Its contract ends with the tool "${contract.endsWith}", and the fresh turn "${name}" never tells the agent so.`,
+          tool: contract.endsWith,
+          turn: name,
+        });
     }
   }
   if ('endsWith' in contract && !declared.has(contract.endsWith)) {

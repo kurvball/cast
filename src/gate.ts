@@ -34,6 +34,7 @@ export interface RoleChange {
   readonly from?: { readonly version: number; readonly hash: string };
   readonly to?: { readonly version: number; readonly hash: string };
   readonly examples: readonly ExampleChange[];
+  readonly turns?: true;
 }
 
 function git(cwd: string, args: readonly string[]): string {
@@ -296,6 +297,7 @@ export function changesOf(head: readonly Told[], base: readonly Told[]): RoleCha
       from: { version: was.version, hash: was.hash },
       to: { version: told.version, hash: told.hash },
       examples,
+      ...(was.turns === undefined && told.turns === undefined ? {} : { turns: true as const }),
     });
   }
   for (const was of base)

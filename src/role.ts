@@ -334,6 +334,8 @@ function checkNames(id: string, told: readonly Told<unknown>[], where: string): 
   }
 }
 
+const TURN_FIELDS = ['told', 'join', 'end', 'fresh', 'examples'];
+
 function checkTurns(id: string, turns: unknown): void {
   if (!isObject(turns) || Object.getPrototypeOf(turns) !== Object.prototype)
     refuse(id, 'its turns are an object of named turns, such as {corrected: turn({told: [...]})}.');
@@ -343,6 +345,8 @@ function checkTurns(id: string, turns: unknown): void {
     const where = ` of the turn "${name}"`;
     if (!isObject(each) || each.kind !== 'turn')
       refuse(id, `the turn "${name}" isn't one: make it with turn({told}).`);
+    const extra = Object.keys(each).find((key) => !['kind', ...TURN_FIELDS].includes(key));
+    if (extra !== undefined) refuse(id, `the turn "${name}" has no \`${extra}\`: ${TURN_FIELDS.join(', ')}.`);
     if (!Array.isArray(each.told) || each.told.length === 0)
       refuse(id, `the turn "${name}" tells the agent nothing: give its \`told\` at least one section.`);
     checkTold(id, each.told as unknown[], `turns.${name}.told`);

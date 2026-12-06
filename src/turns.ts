@@ -34,6 +34,8 @@ export function turn<J>(spec: TurnSpec<J>): Turn<J, boolean> {
   const extra = Object.keys(spec).find((key) => !TURN_KEYS.includes(key));
   if (extra !== undefined)
     throw new CastError('role', `A turn has no \`${extra}\`: ${TURN_KEYS.join(', ')}.`);
+  if (!Array.isArray(spec.told) || spec.told.length === 0)
+    throw new CastError('role', 'A turn tells the agent something: give its `told` at least one section.');
   return Object.freeze({
     kind: 'turn',
     told: Array.isArray(spec.told) ? Object.freeze([...spec.told]) : spec.told,
@@ -47,12 +49,13 @@ export function turn<J>(spec: TurnSpec<J>): Turn<J, boolean> {
 }
 
 export const turnsOf = (played: Role<unknown, Turns>): [string, Turn<unknown>][] =>
-  Object.entries(played.turns) as [string, Turn<unknown>][];
+  Object.entries(played.turns ?? {}) as [string, Turn<unknown>][];
 
 export function turnRole<I>(played: Role<I, Turns>, name: string): Role<unknown> {
-  const chosen = Object.hasOwn(played.turns, name) ? played.turns[name] : undefined;
+  const turns: Turns = played.turns ?? {};
+  const chosen = Object.hasOwn(turns, name) ? turns[name] : undefined;
   if (chosen === undefined) {
-    const names = Object.keys(played.turns);
+    const names = Object.keys(turns);
     throw new CastError(
       'usage',
       `Role ${played.id} has no turn "${name}"${names.length === 0 ? ': it has no later turn.' : `. Its turns: ${names.join(', ')}.`}`,

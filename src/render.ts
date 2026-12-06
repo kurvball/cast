@@ -64,45 +64,48 @@ export function render<I>(role: Role<I>, input: I, target: Target, options: Rend
 type ByFresh<X, First, Later> =
   X extends Turn<any, true> ? First : X extends Turn<any, false> ? Later : First | Later;
 
+type IsUnion<K, All = K> = K extends unknown ? ([All] extends [K] ? false : true) : never;
+type OneTurnInput<T extends Turns, K extends keyof T> = true extends IsUnion<K> ? never : TurnInput<T[K]>;
+
 export function renderTurn<I, T extends Turns, K extends keyof T & string>(
   role: Role<I, T>,
   turn: K,
-  input: TurnInput<T[K]>,
+  input: OneTurnInput<T, K>,
   target: 'claude-code',
   options?: RenderOptions,
 ): ByFresh<T[K], ClaudeCodeRendering, ClaudeCodeTurnRendering>;
 export function renderTurn<I, T extends Turns, K extends keyof T & string>(
   role: Role<I, T>,
   turn: K,
-  input: TurnInput<T[K]>,
+  input: OneTurnInput<T, K>,
   target: 'messages',
   options?: RenderOptions,
 ): ByFresh<T[K], MessagesRendering, MessagesTurnRendering>;
 export function renderTurn<I, T extends Turns, K extends keyof T & string>(
   role: Role<I, T>,
   turn: K,
-  input: TurnInput<T[K]>,
+  input: OneTurnInput<T, K>,
   target: 'fake',
   options?: RenderOptions,
 ): ByFresh<T[K], FakeRendering, FakeTurnRendering>;
 export function renderTurn<I, T extends Turns, K extends keyof T & string>(
   role: Role<I, T>,
   turn: K,
-  input: TurnInput<T[K]>,
+  input: OneTurnInput<T, K>,
   target: 'agent-sdk',
   options?: RenderOptions,
 ): ByFresh<T[K], AgentSdkRendering, AgentSdkTurnRendering>;
 export function renderTurn<I, T extends Turns, K extends keyof T & string>(
   role: Role<I, T>,
   turn: K,
-  input: TurnInput<T[K]>,
-  target: Target,
+  input: OneTurnInput<T, K>,
+  target: Exclude<Target, 'skill'>,
   options?: RenderOptions,
 ): Rendering | TurnRendering;
 export function renderTurn<I, T extends Turns, K extends keyof T & string>(
   role: Role<I, T>,
   turn: K,
-  input: TurnInput<T[K]>,
+  input: OneTurnInput<T, K>,
   target: Target,
   options: RenderOptions = {},
 ): Rendering | TurnRendering {
@@ -114,7 +117,14 @@ export function renderTurn<I, T extends Turns, K extends keyof T & string>(
       'usage',
       `Cast doesn't render for "${String(target)}". It renders for: ${TARGETS.join(', ')}.`,
     );
-  if (!role.turns[turn]!.fresh) return renderLater(played, turn, input, target);
+  if (!role.turns[turn]!.fresh) {
+    if (Object.keys(options).length > 0)
+      throw new CastError(
+        'render',
+        `Role ${role.id}: the turn "${turn}" continues the conversation, which has its options from its first turn, so it takes none.`,
+      );
+    return renderLater(played, turn, input, target);
+  }
   const { v, target: rendered, role: ref, ...rest } = render(played, input as unknown, target, options);
   return { v, target: rendered, role: ref, turn, ...rest } as unknown as Rendering;
 }
