@@ -122,51 +122,14 @@
               "enum": ["low", "medium", "high", "xhigh", "max"]
             },
             "thinking": {
-              "description": "Claude's thinking, as the SDK's ThinkingConfig takes it; \"adaptive\" is short for {\"type\": \"adaptive\"}.",
+              "description": "Claude's thinking, as the SDK's ThinkingConfig takes it: \"adaptive\" (short for {\"type\": \"adaptive\"}), {\"type\": \"adaptive\", \"display\"?}, {\"type\": \"enabled\", \"budgetTokens\"?, \"display\"?} or {\"type\": \"disabled\"}, with display \"summarized\" or \"omitted\".",
               "x-added-in": "unreleased",
               "anyOf": [
                 {
                   "const": "adaptive"
                 },
                 {
-                  "type": "object",
-                  "required": ["type"],
-                  "additionalProperties": false,
-                  "properties": {
-                    "type": {
-                      "const": "adaptive"
-                    },
-                    "display": {
-                      "enum": ["summarized", "omitted"]
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": ["type"],
-                  "additionalProperties": false,
-                  "properties": {
-                    "type": {
-                      "const": "enabled"
-                    },
-                    "budgetTokens": {
-                      "type": "integer",
-                      "minimum": 1
-                    },
-                    "display": {
-                      "enum": ["summarized", "omitted"]
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": ["type"],
-                  "additionalProperties": false,
-                  "properties": {
-                    "type": {
-                      "const": "disabled"
-                    }
-                  }
+                  "type": "object"
                 }
               ]
             },

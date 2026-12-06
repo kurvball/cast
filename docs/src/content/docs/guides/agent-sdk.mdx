@@ -49,9 +49,10 @@ text.
 | `--permission-mode`                                    | `permissionMode`                                                                |
 
 The hash covers what the agent is told and may do: the prompt, the system prompt, the model, the fallback model, the
-effort, the thinking, the setting sources, the permission mode and the tools. It leaves out the launch's settings,
-servers and folders, which differ from machine to machine. A rendering without a fallback model or thinking keeps the
-hash it had before Cast rendered them.
+effort, the thinking, the setting sources, the permission mode and the tools. It leaves out the launch: its servers
+and folders, which differ from machine to machine, and its settings, a path or an object. So two launches whose
+settings allow different things share one hash: keep the settings with the run when you need to tell them apart. A
+rendering without a fallback model or thinking keeps the hash it had before Cast rendered them.
 
 ## Thinking, a fallback model and settings
 
@@ -62,7 +63,8 @@ The options take three more of the SDK's own:
   the model allows. `display: 'summarized'` or `'omitted'` says whether the thinking's text comes back. `'adaptive'`
   is short for `{ type: 'adaptive' }`. The role's `defaults.thinking` is the Messages API's form, and this target
   doesn't read it: give the thinking here.
-- `fallbackModel`: the model the SDK uses when the model fails, or a comma-separated list of them.
+- `fallbackModel`: the model the SDK uses when the model fails, or a comma-separated list of them. The target
+  refuses one that is the model itself.
 - `launch.settings`: the settings themselves as an object, as a settings file holds them, as well
   as a file's path. Cast copies the object into `options.settings` as given.
 
@@ -82,7 +84,7 @@ The options take three more of the SDK's own:
   an effort with no model.
 - A thinking the SDK doesn't take: another `type`, a key its type has no place for (such as `budget_tokens`, the
   Messages API's spelling), a `budgetTokens` that isn't a whole number from 1, or a `display` other than `summarized`
-  or `omitted`. Settings that aren't a path or a JSON object.
+  or `omitted`. A fallback model that is the model. Settings that aren't a path or a JSON object.
 - A setting source or a permission mode the SDK doesn't name.
 - A tool server's config that isn't `{ command, args?, env? }` or `{ type: 'sse' | 'http', url, headers? }`, and a
   config for the role's own tool server under `mcpServers` rather than `toolServer`.

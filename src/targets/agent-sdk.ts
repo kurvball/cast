@@ -87,8 +87,18 @@ function isServer(value: unknown): boolean {
 const THINKING_SHAPE =
   '"adaptive", or {type: "adaptive", display?}, {type: "enabled", budgetTokens?, display?} or {type: "disabled"}, display being summarized or omitted';
 
-function thinkingProblem(thinking: unknown): boolean {
-  if (thinking === 'adaptive') return false;
+function plainJson<T>(value: T): T | undefined {
+  try {
+    const copy = JSON.parse(JSON.stringify(value)) as T;
+    return canonical(copy) === canonical(value) ? copy : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function thinkingProblem(given: unknown): boolean {
+  if (given === 'adaptive') return false;
+  const thinking = plainJson(given);
   if (!isObject(thinking)) return true;
   const keys: Record<string, readonly string[]> = {
     adaptive: ['type', 'display'],
@@ -105,13 +115,7 @@ function thinkingProblem(thinking: unknown): boolean {
 
 function settingsFit(settings: unknown): boolean {
   if (typeof settings === 'string') return settings !== '';
-  if (!isObject(settings)) return false;
-  try {
-    canonical(settings);
-    return true;
-  } catch {
-    return false;
-  }
+  return isObject(settings) && plainJson(settings) !== undefined;
 }
 
 function checkOptions(id: string, options: AgentSdkOptions): void {
@@ -200,9 +204,18 @@ export function renderAgentSdk<I>(role: Role<I>, input: I, options: AgentSdkOpti
     throw new CastError('render', `Role ${role.id}: nothing is left for the prompt, the first user message.`);
   const model = options.model ?? role.defaults.model;
   const { fallbackModel } = options;
+  if (
+    fallbackModel !== undefined &&
+    model !== undefined &&
+    fallbackModel.split(',').some((each) => each.trim() === model)
+  )
+    throw new CastError(
+      'render',
+      `Role ${role.id}: its fallback model is its model, "${model}": the SDK falls back to another model.`,
+    );
   const effort = options.effort ?? (role.defaults.effort as Effort | undefined);
   const thinking: AgentSdkThinking | undefined =
-    options.thinking === 'adaptive' ? { type: 'adaptive' } : options.thinking;
+    options.thinking === 'adaptive' ? { type: 'adaptive' } : plainJson(options.thinking);
   if (effort !== undefined && !(EFFORTS as readonly string[]).includes(effort))
     throw new CastError(
       'render',
@@ -246,9 +259,9 @@ export function renderAgentSdk<I>(role: Role<I>, input: I, options: AgentSdkOpti
     ...(model === undefined ? {} : { model }),
     ...(fallbackModel === undefined ? {} : { fallbackModel }),
     ...(effort === undefined ? {} : { effort }),
-    ...(thinking === undefined ? {} : { thinking: structuredClone(thinking) }),
+    ...(thinking === undefined ? {} : { thinking: plainJson(thinking)! }),
     ...(settingSources === undefined ? {} : { settingSources }),
-    ...(launch.settings === undefined ? {} : { settings: structuredClone(launch.settings) }),
+    ...(launch.settings === undefined ? {} : { settings: plainJson(launch.settings)! }),
     ...(Object.keys(mcpServers).length === 0 ? {} : { mcpServers }),
     ...(allowedTools.length === 0 ? {} : { allowedTools }),
     ...(disallowedTools.length === 0 ? {} : { disallowedTools }),

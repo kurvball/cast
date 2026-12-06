@@ -150,7 +150,7 @@
           "enum": ["low", "medium", "high", "xhigh", "max"]
         },
         "thinking": {
-          "description": "Claude's thinking, as the SDK's ThinkingConfig takes it, when the options give it.",
+          "description": "Claude's thinking, as the SDK's ThinkingConfig takes it, when the options give it: {\"type\": \"adaptive\", \"display\"?}, {\"type\": \"enabled\", \"budgetTokens\"?, \"display\"?} or {\"type\": \"disabled\"}, with display \"summarized\" or \"omitted\".",
           "x-added-in": "unreleased",
           "anyOf": [
             {
