@@ -97,6 +97,9 @@ function settle(value: unknown, file: string): CastConfig {
   return value as unknown as CastConfig;
 }
 
+export const pathIn = (root: string, file: string): string =>
+  path.relative(root, file).split(path.sep).join('/');
+
 export async function importModule(file: string): Promise<Record<string, unknown>> {
   try {
     return (await import(pathToFileURL(file).href)) as Record<string, unknown>;

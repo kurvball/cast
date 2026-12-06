@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { command } from './command.ts';
 import { exportName, planOf, quoted, sourceOf, toldText, type Capture, type Plan } from './import.ts';
@@ -174,7 +174,7 @@ describe('rolecast import', () => {
     );
     writeFileSync(
       join(root, 'node_modules', '@kurvball', 'cast', 'index.js'),
-      `export * from ${JSON.stringify(SOURCE)};\n`,
+      `export * from ${JSON.stringify(pathToFileURL(SOURCE).href)};\n`,
     );
     writeFileSync(join(root, 'cast.config.mjs'), config);
     writeFileSync(join(root, 'captures', 'one-fix.txt'), 'You write notes.\n\n- A fix\n\nBe brief.\n');

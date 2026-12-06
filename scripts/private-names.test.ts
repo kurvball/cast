@@ -183,8 +183,9 @@ describe('the private-names guard', () => {
     const message = join(root, 'MESSAGE');
     writeFileSync(message, 'A quokka commit\n');
     const hook = join(import.meta.dirname, 'hooks', 'commit-msg');
+    const windows = process.platform === 'win32';
     const run = () =>
-      execFileSync(hook, [message], {
+      execFileSync(windows ? 'sh' : hook, windows ? [hook, message] : [message], {
         cwd: import.meta.dirname,
         env: { ...process.env, PRIVATE_NAMES_EXTRA_HASHES: hashOf('quokka') },
         stdio: 'pipe',

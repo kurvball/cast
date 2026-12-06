@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { announcementsSince, changesetsAt, type Announcements } from './announce.ts';
-import { findConfigIn, loadProject, type Project } from './config.ts';
+import { findConfigIn, loadProject, pathIn, type Project } from './config.ts';
 import { CastError } from './errors.ts';
 import { joined, writeTold, type Role } from './role.ts';
 
@@ -39,7 +39,7 @@ function git(cwd: string, args: readonly string[]): string {
 
 export const real = (folder: string): string => {
   try {
-    return realpathSync(folder);
+    return realpathSync.native(folder);
   } catch {
     return path.resolve(folder);
   }
@@ -152,7 +152,7 @@ export async function toldAt(project: Project, ref: string): Promise<Told[]> {
     const at = path.join(dir, path.relative(top, root));
     if (findConfigIn(at) === null) return [];
     const loaded = await loadProject(at);
-    return loaded.roles.map(({ role, file }) => toldOf(role, path.relative(at, file)));
+    return loaded.roles.map(({ role, file }) => toldOf(role, pathIn(at, file)));
   } finally {
     for (const signal of SIGNALS) process.removeListener(signal, stop);
     removeCheckout(top, dir);

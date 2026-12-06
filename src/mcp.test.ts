@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { afterAll, describe, expect, it } from 'vitest';
 import { callTool, PROTOCOL_VERSIONS, serve, toolList, type Runner } from './mcp.ts';
@@ -26,7 +26,7 @@ const project = (name: string, roles: Record<string, string>) => {
 };
 const greeter = (extra = '') =>
   [
-    `import { identity, role, task } from ${JSON.stringify(SOURCE)};`,
+    `import { identity, role, task } from ${JSON.stringify(pathToFileURL(SOURCE).href)};`,
     extra,
     "export const greeter = role({ id: 'greeter', version: 1, told: [identity('You greet.'), task.run((input: { name: string }) => input.name)], examples: [{ name: 'Ada', input: { name: 'Ada' } }] });",
     '',
@@ -35,7 +35,7 @@ const greeter = (extra = '') =>
 const BASICS = project('basics', {
   'greeter.ts': greeter(),
   'answerer.ts': [
-    `import { identity, role, task } from ${JSON.stringify(SOURCE)};`,
+    `import { identity, role, task } from ${JSON.stringify(pathToFileURL(SOURCE).href)};`,
     "export const answerer = role({ id: 'answerer', version: 1, told: [identity('You answer.'), task.run((input: { q: string }) => input.q)], contract: { schema: { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'] } }, examples: [{ name: 'one', input: { q: 'Why?' } }] });",
     '',
   ].join('\n'),
@@ -249,7 +249,7 @@ describe('rolecast mcp: the protocol', () => {
     expect(lines.map((line) => line.id)).toEqual([2]);
   });
 
-  it('stops its running calls when it is stopped', async () => {
+  it.skipIf(process.platform === 'win32')('stops its running calls when it is stopped', async () => {
     const stuck = project('stuck-stopped', {
       'greeter.ts': greeter('await new Promise(() => { setInterval(() => {}, 1000); });'),
     });

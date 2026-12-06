@@ -15,9 +15,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const KEEP = process.argv.includes('--keep');
+const WINDOWS = process.platform === 'win32';
 
-function run(command: string, args: string[], cwd: string): SpawnSyncReturns<string> {
-  return spawnSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+function run(command: string, args: string[], cwd: string, input?: string): SpawnSyncReturns<string> {
+  const options = { cwd, encoding: 'utf8' as const, maxBuffer: 64 * 1024 * 1024, input };
+  if (!WINDOWS || command === process.execPath) return spawnSync(command, args, options);
+  const line = [command, ...args].map((part) => (/[\s"&|<>^]/.test(part) ? `"${part}"` : part)).join(' ');
+  return spawnSync(line, { ...options, shell: true });
 }
 
 function must(command: string, args: string[], cwd: string): string {
@@ -51,7 +55,7 @@ function smoke(): void {
       assert.ok(existsSync(join(installed, file)), `the package has no ${file}`);
     }
     const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
-    const bin = join(project, 'node_modules', '.bin', 'rolecast');
+    const bin = join(project, 'node_modules', '.bin', WINDOWS ? 'rolecast.cmd' : 'rolecast');
     assert.equal(must(bin, ['--version'], project).trim(), manifest.version);
     assert.match(must(bin, ['help'], project), /^Usage: rolecast <command>/);
     const unknown = run(bin, ['nope'], project);
@@ -98,16 +102,17 @@ function smoke(): void {
       existsSync(join(installed, 'schema', 'v1', 'render.schema.json')),
       'the package has no schema/v1/',
     );
-    const served = spawnSync(bin, ['mcp'], {
-      cwd: project,
-      encoding: 'utf8',
-      input: [
+    const served = run(
+      bin,
+      ['mcp'],
+      project,
+      [
         { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } },
         { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list', arguments: {} } },
       ]
         .map((message) => JSON.stringify(message))
         .join('\n'),
-    });
+    );
     const answers = served.stdout
       .split('\n')
       .filter(Boolean)

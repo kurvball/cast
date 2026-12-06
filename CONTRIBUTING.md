@@ -50,6 +50,8 @@ pnpm install
 | `pnpm contracts`  | Runs every command's `--json` on the fixture in `contracts/`, on your branch and where it left `origin/main`, and compares them. |
 
 All seven pass before a pull request is merged. CI runs them on Node 22 and 24, and the contracts once, on Node 24.
+It also runs the typecheck, the tests, the build and the smoke test on Windows, with Node 24: write paths with
+`node:path` and import modules by file URL (`pathToFileURL`), never by a path joined with `/`.
 
 To run Cast from source, without a build: `node src/cli.ts help`. `pnpm install` also points Git at `scripts/hooks`,
 whose `commit-msg` hook checks each commit message for reserved names before the commit exists.
