@@ -3,7 +3,7 @@ import { changelogSection, tidyChangelog } from './changelog.ts';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { distTagOf, recordRelease, releasable } from './release.ts';
+import { distTagOf, previousTag, recordRelease, releasable, toldDiffSince } from './release.ts';
 
 const KEPT = [
   '# Changelog',
@@ -285,5 +285,19 @@ describe('the branches that release', () => {
     expect(releasable('release/1.x')).toBe(true);
     expect(releasable('changeset-release/main')).toBe(false);
     expect(releasable('phase/4-variants')).toBe(false);
+  });
+});
+
+describe('the told diff a release attaches', () => {
+  it('names the tag before this one, never this one', () => {
+    const before = previousTag('v999.0.0');
+    expect(before === null || /^v\d+\.\d+\.\d+/.test(before)).toBe(true);
+    if (before !== null) expect(previousTag(before)).not.toBe(before);
+  });
+
+  it('renders the examples on this commit and on the one it names, through this checkout’s own Cast', () => {
+    expect(toldDiffSince('HEAD')).toBe(
+      '# What agents are told, since HEAD\n\nNo role changed what its agent is told.\n',
+    );
   });
 });

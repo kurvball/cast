@@ -15,12 +15,12 @@ interface Manifest {
   private?: boolean;
 }
 
-function attempt(command: string, args: string[]) {
-  return spawnSync(command, args, { cwd: ROOT, encoding: 'utf8' });
+function attempt(command: string, args: string[], cwd: string = ROOT) {
+  return spawnSync(command, args, { cwd, encoding: 'utf8' });
 }
 
-function run(command: string, args: string[], options: { quiet?: boolean } = {}): string {
-  const done = attempt(command, args);
+function run(command: string, args: string[], options: { quiet?: boolean; cwd?: string } = {}): string {
+  const done = attempt(command, args, options.cwd);
   if (done.status !== 0) {
     const said = done.error?.message ?? `${done.stderr ?? ''}${done.stdout ?? ''}`;
     throw new Error(`${command} ${args.join(' ')} failed:\n${said}`);
@@ -40,6 +40,38 @@ function tagState(tag: string): 'none' | 'here' | 'elsewhere' {
   attempt('git', ['fetch', '--quiet', 'origin', `refs/tags/${tag}:refs/tags/${tag}`]);
   if (!succeeds('git', ['rev-parse', '-q', '--verify', `refs/tags/${tag}`])) return 'none';
   return succeeds('git', ['merge-base', '--is-ancestor', tag, 'HEAD']) ? 'here' : 'elsewhere';
+}
+
+export function previousTag(tag: string): string | null {
+  const done = attempt('git', [
+    'describe',
+    '--tags',
+    '--abbrev=0',
+    '--match',
+    'v[0-9]*',
+    '--exclude',
+    tag,
+    'HEAD',
+  ]);
+  return done.status === 0 ? done.stdout.trim() : null;
+}
+
+export function toldDiffSince(previous: string): string {
+  const said = attempt(
+    process.execPath,
+    [
+      '--import',
+      join(ROOT, 'scripts', 'self-import.ts'),
+      join(ROOT, 'src', 'cli.ts'),
+      'diff',
+      '--since',
+      previous,
+    ],
+    join(ROOT, 'examples'),
+  );
+  if (said.status !== 0)
+    throw new Error(`rolecast diff --since ${previous} failed:\n${said.stderr}${said.stdout}`);
+  return said.stdout;
 }
 
 export function recordRelease(file: string | undefined, packageName: string, tag: string | null): void {
@@ -99,6 +131,9 @@ function release(): void {
     );
     const notesFile = join(work, 'notes.md');
     writeFileSync(notesFile, `${notes}\n`);
+    const previous = previousTag(tag);
+    const toldFile = join(work, 'told-diff.md');
+    if (previous !== null) writeFileSync(toldFile, toldDiffSince(previous));
     if (state === 'none') {
       act('git', ['tag', '-a', tag, '-m', `${manifest.name} ${manifest.version}`]);
       act('git', ['push', 'origin', `refs/tags/${tag}`]);
@@ -112,7 +147,7 @@ function release(): void {
         '--verify-tag',
         `--latest=${branch === MAIN}`,
       ];
-      act('gh', ['release', 'create', tag, tarball, ...flags]);
+      act('gh', ['release', 'create', tag, tarball, ...(previous === null ? [] : [toldFile]), ...flags]);
     }
     if (npm && !published) {
       act('npm', ['publish', tarball, '--tag', distTagOf(branch, manifest.version), '--access', 'public']);

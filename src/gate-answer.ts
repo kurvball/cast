@@ -104,12 +104,12 @@ export const markdown = (text: string): string =>
     .replace(/[\\`*_[\]<>|#~]/g, (mark) => `\\${mark}`)
     .replaceAll('@', '@\u200b');
 
-const fence = (text: string) => {
+export const fence = (text: string) => {
   const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map((match) => match[0].length));
   return '`'.repeat(longest + 1);
 };
 
-const exampleName = ({ turn, name }: { turn?: string; name: string }) =>
+export const exampleName = ({ turn, name }: { turn?: string; name: string }) =>
   `${turn === undefined ? '' : `turn "${markdown(turn)}", `}${name === NO_EXAMPLE ? 'its fixed text' : `example "${markdown(name)}"`}`;
 
 const code = (text: string) => `\`${text.replace(/[`\n|]/g, '')}\``;
@@ -119,7 +119,7 @@ const outsideExamples = (change: RoleChange) =>
     ? 'its tools, contract, defaults, native options or later turns'
     : 'its tools, contract, defaults or native options';
 
-function changeLine(change: RoleChange, verdict: Verdict | null): string {
+export function changeLine(change: RoleChange, verdict: Verdict | null): string {
   const announced =
     verdict === null
       ? ''

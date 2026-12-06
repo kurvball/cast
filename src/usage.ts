@@ -115,6 +115,22 @@ export const COMMANDS: readonly CommandSpec[] = [
     example: 'rolecast check --lock',
   },
   {
+    name: 'diff',
+    synopsis: 'rolecast diff --since <ref>',
+    says: 'Prints, as Markdown, what each agent is told that changed since a commit, in full: the roles added, changed and removed, and a diff of each example whose text changed. A release attaches it, with --since the last release’s tag. It writes nothing.',
+    exits: '0, or 2 when the command, the config, a role or the commit is wrong.',
+    since: 'unreleased',
+    options: [
+      {
+        flag: '--since',
+        value: '<ref>',
+        says: 'The commit to compare with: Cast checks out where the branch left it, inside the project, and renders its roles.',
+        since: 'unreleased',
+      },
+    ],
+    example: 'rolecast diff --since v1.2.0 > told-diff.md',
+  },
+  {
     name: 'validate',
     synopsis: 'rolecast validate <role> <answer-file> [--json]',
     says: 'Checks an answer, or a final tool call {"tool", "input"}, against the role\'s contract.',
