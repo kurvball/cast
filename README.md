@@ -47,7 +47,7 @@ pnpm add -D https://github.com/kurvball/cast/releases/download/v<version>/kurvba
 pnpm exec rolecast --version
 ```
 
-Cast needs Node 22.18 or later.
+Cast needs Node 22.18 or later. CI checks it on Linux and Windows.
 
 ## The name
 

@@ -1,11 +1,11 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { stamp, stampAll } from './since.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'cast-since-'));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 
 describe('stamping "Added in" at a release', () => {
   it('replaces unreleased in the command definitions, the schemas and the docs, and nothing else', () => {
@@ -31,7 +31,7 @@ describe('stamping "Added in" at a release', () => {
     );
     expect(
       stampAll(root, '0.3.0')
-        .map((file) => file.slice(root.length + 1))
+        .map((file) => relative(root, file).split(sep).join('/'))
         .sort(),
     ).toEqual(['docs/src/content/docs/reference/library.mdx', 'schema/v1/play.schema.json', 'src/usage.ts']);
     expect(readFileSync(join(root, 'src', 'usage.ts'), 'utf8')).toBe("since: '0.3.0'\n");

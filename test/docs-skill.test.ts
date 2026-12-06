@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { command } from '../src/command.ts';
 
@@ -18,7 +18,7 @@ const SAMPLE = fileURLToPath(new URL('../docs/samples/guides/skill/', import.met
 const SOURCE = fileURLToPath(new URL('../src/index.ts', import.meta.url));
 const KEPT = join(SAMPLE, 'SKILL.md');
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-docs-skill-')));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
 describe('the skill sample in the skill guide, run as written', () => {
   it('renders the SKILL.md the guide shows, and imports it back to the same bytes', async () => {
@@ -31,7 +31,7 @@ describe('the skill sample in the skill guide, run as written', () => {
     );
     writeFileSync(
       join(project, 'node_modules', '@kurvball', 'cast', 'index.js'),
-      `export * from ${JSON.stringify(SOURCE)};\n`,
+      `export * from ${JSON.stringify(pathToFileURL(SOURCE).href)};\n`,
     );
     writeFileSync(join(project, 'cast.config.mjs'), "export default { roles: ['roles/*.ts'] };\n");
     const said = await command(['render', 'release-notes', '--target', 'skill'], { cwd: project });

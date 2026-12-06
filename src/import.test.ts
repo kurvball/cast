@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { command } from './command.ts';
 import { exportName, planOf, quoted, sourceOf, toldText, type Capture, type Plan } from './import.ts';
@@ -18,7 +18,7 @@ import { schemaValidator } from './schema.ts';
 
 const SOURCE = fileURLToPath(new URL('./index.ts', import.meta.url));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-import-')));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
 const captured = (texts: Record<string, string>): Capture[] =>
   Object.entries(texts).map(([name, text]) => ({ name, file: `${name}.txt`, text }));
@@ -174,7 +174,7 @@ describe('rolecast import', () => {
     );
     writeFileSync(
       join(root, 'node_modules', '@kurvball', 'cast', 'index.js'),
-      `export * from ${JSON.stringify(SOURCE)};\n`,
+      `export * from ${JSON.stringify(pathToFileURL(SOURCE).href)};\n`,
     );
     writeFileSync(join(root, 'cast.config.mjs'), config);
     writeFileSync(join(root, 'captures', 'one-fix.txt'), 'You write notes.\n\n- A fix\n\nBe brief.\n');

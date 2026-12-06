@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from './args.ts';
-import { loadProject, roleNamed, type Project } from './config.ts';
+import { loadProject, pathIn, roleNamed, type Project } from './config.ts';
 import { CastError } from './errors.ts';
 import { isObject } from './json.ts';
 import { checkRoles } from './check.ts';
@@ -88,7 +88,7 @@ async function list(project: Project, asJson: boolean): Promise<Said> {
     id: role.id,
     version: role.version,
     hash: role.hash,
-    file: path.relative(project.root, file),
+    file: pathIn(project.root, file),
     lock: lockStateOf(lock, role),
     parts: [...new Set(sectionParts(role))],
     tools: role.tools.map((declared) => declared.name),
@@ -166,7 +166,7 @@ async function validateCommand(
 
 async function gateCommand(project: Project, since: string | undefined, announced: boolean): Promise<Said> {
   const result = checkRoles(
-    project.roles.map(({ role, file }) => ({ role, file: path.relative(project.root, file) })),
+    project.roles.map(({ role, file }) => ({ role, file: pathIn(project.root, file) })),
     readLock(project.lockFile),
     project.config.check ?? {},
   );
@@ -175,7 +175,7 @@ async function gateCommand(project: Project, since: string | undefined, announce
     since === undefined
       ? null
       : changesOf(
-          project.roles.map(({ role, file }) => toldOf(role, path.relative(project.root, file))),
+          project.roles.map(({ role, file }) => toldOf(role, pathIn(project.root, file))),
           await toldAt(project, since),
         );
   const answer = gateAnswer(project, result, changes, announcements);
@@ -235,7 +235,7 @@ async function importCommand(
 async function checkCommand(project: Project, writeTheLock: boolean, asJson: boolean): Promise<Said> {
   const lock = readLock(project.lockFile);
   const result = checkRoles(
-    project.roles.map(({ role, file }) => ({ role, file: path.relative(project.root, file) })),
+    project.roles.map(({ role, file }) => ({ role, file: pathIn(project.root, file) })),
     lock,
     project.config.check ?? {},
   );
@@ -251,7 +251,7 @@ async function checkCommand(project: Project, writeTheLock: boolean, asJson: boo
   if (asJson)
     return {
       code,
-      out: json({ ...result, lock: wrote ? path.relative(project.root, project.lockFile) : null }),
+      out: json({ ...result, lock: wrote ? pathIn(project.root, project.lockFile) : null }),
       err: '',
     };
   const lines = result.roles.flatMap((role) => [
@@ -264,7 +264,7 @@ async function checkCommand(project: Project, writeTheLock: boolean, asJson: boo
   );
   const summary = `${result.roles.length} ${result.roles.length === 1 ? 'role' : 'roles'}: ${result.errors} ${result.errors === 1 ? 'error' : 'errors'}, ${result.warnings} ${result.warnings === 1 ? 'warning' : 'warnings'}${result.ignored.length === 0 ? '' : `, ${result.ignored.length} ignored ${result.ignored.length === 1 ? 'name' : 'names'}`}.`;
   const lockLine = wrote
-    ? `Wrote ${path.relative(project.root, project.lockFile)}.`
+    ? `Wrote ${pathIn(project.root, project.lockFile)}.`
     : writeTheLock
       ? 'The lock was not written: fix the errors first.'
       : '';

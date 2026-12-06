@@ -13,7 +13,7 @@ const folder = (files: Record<string, string>): string => {
 };
 
 afterEach(() => {
-  for (const root of folders.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of folders.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe('Ashlar at zero', () => {

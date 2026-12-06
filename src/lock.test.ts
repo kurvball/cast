@@ -6,7 +6,7 @@ import { lockStateOf, lockText, readLock } from './lock.ts';
 import { identity, role } from './role.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'cast-lock-'));
-afterAll(() => rmSync(folder, { recursive: true, force: true }));
+afterAll(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
 const made = (version: number, text: string) => role({ id: 'a-role', version, told: [identity(text)] });
 
 describe('the lock', () => {
