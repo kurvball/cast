@@ -3,6 +3,14 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 1.8.1
+
+_Released 2026-12-06._
+
+### Patch Changes
+
+- Cast is published on npm as `@kurvball/cast`, with provenance: install it with `pnpm add -D @kurvball/cast`. Nothing else changes.
+
 ## 1.8.0
 
 _Released 2026-12-06._
