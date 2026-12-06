@@ -21,7 +21,7 @@
       "description": "The role's later turn this renders, when it is one: a fresh turn renders as a first turn does, and a turn that continues the conversation renders only what it sends (message, or prompt for agent-sdk).",
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
-      "x-added-in": "unreleased"
+      "x-added-in": "1.8.0"
     },
     "hash": {
       "description": "The hash of what the engine gets. messages: the SHA-256 of the body's exact JSON bytes. claude-code: the first message, the system prompt, the model, effort and tool settings, not the per-launch file names. fake: the text, tools, contract, model and effort. agent-sdk: the prompt, the system prompt, the model, fallback model, effort, thinking and tool settings, not the launch's settings, servers or folders. skill: the SHA-256 of the SKILL.md's exact bytes, as sha256sum gives it. A turn that continues the conversation: the SHA-256 of the message's exact JSON bytes for messages, and otherwise the hash of the message or prompt.",
@@ -150,14 +150,14 @@
         "fallbackModel": {
           "description": "The model the SDK falls back to, when the options give one.",
           "type": "string",
-          "x-added-in": "unreleased"
+          "x-added-in": "1.8.0"
         },
         "effort": {
           "enum": ["low", "medium", "high", "xhigh", "max"]
         },
         "thinking": {
           "description": "Claude's thinking, as the SDK's ThinkingConfig takes it, when the options give it: {\"type\": \"adaptive\", \"display\"?}, {\"type\": \"enabled\", \"budgetTokens\"?, \"display\"?} or {\"type\": \"disabled\"}, with display \"summarized\" or \"omitted\".",
-          "x-added-in": "unreleased",
+          "x-added-in": "1.8.0",
           "anyOf": [
             {
               "type": "object",
@@ -268,7 +268,7 @@
           "required": ["content", "role"]
         }
       ],
-      "x-added-in": "unreleased"
+      "x-added-in": "1.8.0"
     }
   },
   "allOf": [

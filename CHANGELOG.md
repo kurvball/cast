@@ -3,6 +3,22 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 1.8.0
+
+_Released 2026-12-06._
+
+### Minor Changes
+
+- The `agent-sdk` target takes the SDK's `thinking` (`'adaptive'`, or `{ type: 'adaptive' | 'enabled' | 'disabled', budgetTokens?, display? }`) and a `fallbackModel` in its options, and `launch.settings` as an object as well as a path. Each is rendered into `query()`'s options under the SDK's own name. The thinking and the fallback model join the rendering's hash only when given, so every rendering without them keeps its hash; the settings stay out of it, as the path did. `options.settings` in a rendering is a string or, when the launch gives an object, that object: code that reads it as a string sees an object only after passing one.
+
+- A role can name its later turns: `turns: { name: turn({ told, join?, end?, fresh?, examples? }) }`, for what its agent hears after the first turn. `renderTurn(role, name, input, target)` and `rolecast render <role> --turn <name>` (and the MCP render tool's `turn`) render one. A turn that continues the conversation, such as a person's correction, renders only what the host sends: `message` for `claude-code`, `messages` and `fake`, `prompt` for `agent-sdk`, with no `end` unless the turn gives one. A turn with `fresh: true`, such as a new conversation seeded with the notes the last one left, renders as a first turn from its own `told`, with `turn` after `role`. The role's hash covers each turn, `toldLink` records `turn`, `rolecast check` reads each turn and names it in its findings, `rolecast list --json` lists the turns, and the gate's told diff shows each turn example that changed. A role with no turns keeps its hash and its renderings.
+
+- `rolecast diff --since <ref>` prints, as Markdown, what each agent is told that changed since a commit, in full: each role added, changed or removed with its versions, then a diff of each example whose text changed, a later turn's named by its turn. A release can attach it, with `--since` the last release's tag, so each release carries the diff of what every role is told, which only a pull request's gate showed before. A role added or removed shows each of its examples' text in full. It compares as `check --gate --since` does, and writes nothing. Cast's own GitHub Releases now carry `told-diff.md` for the roles in its `examples` folder, which compares their words. The shipped agent skill names `rolecast diff` and `render --turn`.
+
+### Patch Changes
+
+- Cast runs on Windows, and CI checks it there: `pnpm install` and `pnpm build` no longer call POSIX shell commands, the role files that `rolecast list`, `check`, `import` and the gate print use `/` on every system, and the gate finds its base checkout under a temporary folder with a short Windows name. The repository's `.gitattributes` keeps every text file's line ends as LF, so a Windows checkout renders the same bytes.
+
 ## 1.7.0
 
 _Released 2026-12-04._

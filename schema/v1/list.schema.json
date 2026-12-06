@@ -62,7 +62,7 @@
           "turns": {
             "description": "Its later turns, when it has any: each one's name, whether it starts a fresh conversation, and its examples' names.",
             "type": "array",
-            "x-added-in": "unreleased",
+            "x-added-in": "1.8.0",
             "items": {
               "type": "object",
               "required": ["name", "fresh", "examples"],
