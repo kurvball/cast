@@ -7,6 +7,7 @@ import { isObject } from './json.ts';
 import { checkRoles } from './check.ts';
 import { announcementsAt, changesOf, toldAt, toldOf } from './gate.ts';
 import { gateAnswer } from './gate-answer.ts';
+import { toldDiff } from './told-diff.ts';
 import { play, readScript } from './fake.ts';
 import { importRole } from './import.ts';
 import { lockStateOf, readLock, writeLock } from './lock.ts';
@@ -219,6 +220,12 @@ async function gateCommand(project: Project, since: string | undefined, announce
   return { code: answer.ok ? 0 : 1, out: json(answer), err: '' };
 }
 
+async function diffCommand(project: Project, since: string): Promise<Said> {
+  const head = project.roles.map(({ role, file }) => toldOf(role, pathIn(project.root, file)));
+  const base = await toldAt(project, since);
+  return { code: 0, out: toldDiff(changesOf(head, base), since, { head, base }), err: '' };
+}
+
 async function importCommand(
   cwd: string,
   positional: readonly string[],
@@ -402,6 +409,16 @@ export async function command(args: readonly string[], context: Context): Promis
       if (parsed.values.has('since') || parsed.values.has('announce-from'))
         throw new CastError('usage', '`--since` and `--announce-from` go with `--gate`.');
       return await checkCommand(await loadProject(context.cwd), parsed.flags.has('lock'), asJson);
+    }
+    if (name === 'diff') {
+      const parsed = parseArgs(rest, ['since'], []);
+      const since = parsed.values.get('since');
+      if (since === undefined || parsed.positional.length > 0)
+        throw new CastError(
+          'usage',
+          '`rolecast diff` takes `--since <ref>`, the commit to compare with, such as the last release’s tag.',
+        );
+      return await diffCommand(await loadProject(context.cwd), since);
     }
     if (name === 'import') {
       const parsed = parseArgs(rest, ['out', 'from'], ['json']);

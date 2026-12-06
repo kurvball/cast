@@ -9,6 +9,7 @@ sidebar:
 import { Code } from '@astrojs/starlight/components';
 import gateAnswer from '../../../../samples/guides/gate/out.json?raw';
 import gateChangeset from '../../../../samples/guides/gate/changeset.md?raw';
+import toldDiff from '../../../../samples/guides/gate/told-diff.md?raw';
 
 `rolecast check` checks every role without calling a model, over the text each of its examples renders. It exits 1 on
 an error, and lists the warnings.
@@ -132,6 +133,27 @@ adds, with the role's id in an `announce` block below its summary. The following
 The format is [Rehearse's](https://github.com/kurvball/rehearse), which reads its own `rehearse:` lines from the same
 block. Changesets copies the block into your `CHANGELOG.md` as written, so drop it in your release step when your
 readers shouldn't see it: Cast's own release does.
+
+## Attach the told diff to a release
+
+A pull request's gate shows what one change does to what agents are told. A release can carry the same record for
+everything since the last release: `rolecast diff --since <ref>` prints it as Markdown, in full, with no limit on its
+length.
+
+1. Fetch the tags, so git has the last release's: `actions/checkout` with `fetch-depth: 0`.
+2. Run `rolecast diff --since <the last release's tag> > told-diff.md` in the project.
+3. Attach `told-diff.md` to the release, or add it to the release's notes.
+
+The following run is on the change from the gate above, before it is committed, compared with `HEAD`:
+
+<Code code={`$ pnpm exec rolecast diff --since HEAD\n${toldDiff}`} lang="console" title="Terminal" />
+
+- It lists each role added, changed or removed, with its versions, then a diff of each example whose text changed,
+  named by its turn when it is a later turn's. A role added or removed shows each example's text in full.
+- It compares as `--gate --since` does: where your branch left that commit, checked out inside the project and
+  removed after. It writes nothing else.
+- With nothing changed, it says `No role changed what its agent is told.` under its title.
+- Cast's own releases attach it as `told-diff.md`, for the roles in its `examples` folder.
 
 ## The lock
 

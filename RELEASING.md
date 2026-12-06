@@ -15,6 +15,8 @@ own in `.changeset/`, so parallel pull requests never touch the same lines.
 - **A tag** `vX.Y.Z` on the commit that holds that version.
 - **A GitHub Release** for the tag, its notes the version's section of `CHANGELOG.md`, with the package's tarball
   (`kurvball-cast-X.Y.Z.tgz`, what `pnpm pack` makes) attached. Installing that tarball is how Cast is installed today.
+  When there is a previous tag, it also carries `told-diff.md`: what the agents of the roles in `examples/` are told
+  that changed since that tag, as `rolecast diff` prints it.
 - **The docs** at https://cast.kurvball.ca, on GitHub Pages, built from the release's tag, once Pages is on.
 - **npm**: written, switched off; see [Switches](#switches).
 
@@ -114,8 +116,11 @@ A changeset written by hand quotes the scoped name:
      add a changeset so this branch gets the next one;
    - packs the tarball;
    - tags the commit `vX.Y.Z` and pushes the tag, unless it is there;
-   - creates the GitHub Release with the version's changelog section as its notes and the tarball attached, marked as
-     the latest release, unless it exists;
+   - creates the GitHub Release with the version's changelog section as its notes, and the tarball and `told-diff.md`
+     attached, marked as the latest release, unless it exists. It writes `told-diff.md` with
+     `rolecast diff --since <the previous tag>` in `examples/`, through `scripts/self-import.ts`, so the roles of both
+     commits load this checkout's own Cast and compare their words; if that fails, the release goes without it and
+     says why;
    - publishes to npm only when that switch is on, under the dist-tag `latest`, unless that version is there;
    - writes the tag to the file `CHANGESETS_OUTPUT` names, as a `git-tag` event, which is how the Changesets action
      learns that something was released (its `published` output);

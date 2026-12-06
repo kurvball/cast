@@ -18,6 +18,7 @@ import { command } from '../src/command.ts';
 const SAMPLE = fileURLToPath(new URL('../docs/samples/guides/gate/', import.meta.url));
 const SOURCE = fileURLToPath(new URL('../src/index.ts', import.meta.url));
 const KEPT = join(SAMPLE, 'out.json');
+const KEPT_DIFF = join(SAMPLE, 'told-diff.md');
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-docs-gate-')));
 afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
 
@@ -68,5 +69,19 @@ describe('the gate sample in the check guide, run as written', () => {
     const kept = JSON.parse(readFileSync(KEPT, 'utf8')) as { tool: { version: string } };
     const now = JSON.parse(said.out) as { tool: { version: string } };
     expect({ ...now, tool: { ...now.tool, version: kept.tool.version } }).toEqual(kept);
+    const told = await command(['diff', '--since', 'HEAD'], { cwd: project });
+    expect(told).toMatchObject({ code: 0, err: '' });
+    if (process.env.CAST_WRITE_GOLDEN === '1') writeFileSync(KEPT_DIFF, told.out);
+    expect(told.out).toBe(readFileSync(KEPT_DIFF, 'utf8'));
+    git(project, 'add', '-A');
+    git(project, 'commit', '-qm', 'notes removed');
+    expect((await command(['diff', '--since', 'HEAD'], { cwd: project })).out).toBe(
+      '# What agents are told, since `HEAD`\n\nNo role changed what its agent is told.\n',
+    );
+    expect(await command(['diff'], { cwd: project })).toMatchObject({
+      code: 2,
+      err: expect.stringContaining('`rolecast diff` takes `--since <ref>`'),
+    });
+    expect(await command(['diff', 'notes', '--since', 'HEAD'], { cwd: project })).toMatchObject({ code: 2 });
   });
 });

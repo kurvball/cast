@@ -31,6 +31,7 @@ an error is only a refusal. `check --gate`, a pull request's gate answer, is a c
 pnpm exec rolecast list --json     # every role: id, version, hash, file, lock state, parts, tools, examples
 pnpm exec rolecast check --json    # errors and warnings for every role; exit 1 on an error
 pnpm exec rolecast check --gate --since main   # a pull request's gate answer, with what each agent is told that changed
+pnpm exec rolecast diff --since v1.2.0         # Markdown: what each agent is told that changed since that tag, in full
 ```
 
 `cast.config.ts` names the role modules. Each exported `role(...)` is a role.
@@ -67,6 +68,7 @@ export const reviewer = role({
 pnpm exec rolecast render reviewer --target claude-code --example 'a small diff'          # the first message
 pnpm exec rolecast render reviewer --target claude-code --input input.json --json        # + args, hashes
 pnpm exec rolecast render summarizer --target messages --example one                      # the request body
+pnpm exec rolecast render planner --turn corrected --target claude-code                    # a later turn: only what is sent
 ```
 
 An input file is `{"v": 1, "input": …, "options": {"claude-code": {"launch": {…}}, "messages": {…}}}`.

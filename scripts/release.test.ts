@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { afterAll, describe, expect, it } from 'vitest';
 import { changelogSection, tidyChangelog } from './changelog.ts';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { distTagOf, recordRelease, releasable } from './release.ts';
+import { distTagOf, previousTag, recordRelease, releasable, toldDiffSince } from './release.ts';
 
 const KEPT = [
   '# Changelog',
@@ -285,5 +286,64 @@ describe('the branches that release', () => {
     expect(releasable('release/1.x')).toBe(true);
     expect(releasable('changeset-release/main')).toBe(false);
     expect(releasable('phase/4-variants')).toBe(false);
+  });
+});
+
+describe('the told diff a release attaches', () => {
+  const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'cast-release-told-')));
+  afterAll(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 5 }));
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'init.defaultBranch=main', ...args],
+      {
+        cwd,
+        encoding: 'utf8',
+      },
+    );
+  const notes = (words: string) =>
+    [
+      "import { identity, protocol, role } from '@kurvball/cast';",
+      `export const notes = role({ id: 'notes', version: 1, told: [identity('You write release notes.'), protocol(${JSON.stringify(words)})] });`,
+      '',
+    ].join('\n');
+
+  it('names the tag before this one, never this one', () => {
+    const before = previousTag('v999.0.0');
+    expect(before === null || /^v\d+\.\d+\.\d+/.test(before)).toBe(true);
+    if (before !== null) expect(previousTag(before)).not.toBe(before);
+  });
+
+  it('renders both commits’ roles through this checkout’s own Cast, and gives up without failing the release', () => {
+    const project = join(scratch, 'notes-app');
+    mkdirSync(join(project, 'roles'), { recursive: true });
+    writeFileSync(join(project, 'cast.config.mjs'), "export default { roles: ['roles/*.ts'] };\n");
+    writeFileSync(join(project, 'roles', 'notes.ts'), notes('Group them.'));
+    git(project, 'init', '-q');
+    git(project, 'add', '-A');
+    git(project, 'commit', '-qm', 'v1');
+    writeFileSync(join(project, 'roles', 'notes.ts'), notes('Group them by kind.'));
+    expect(toldDiffSince('HEAD', project)).toBe(
+      [
+        '# What agents are told, since `HEAD`',
+        '',
+        '1 role changed.',
+        '',
+        '| Role | Version | What changed |',
+        '| --- | --- | --- |',
+        '| `notes` | 1, not raised | its fixed text |',
+        '',
+        '## `notes`, its fixed text',
+        '',
+        '```diff',
+        '  …',
+        '  ',
+        '- Group them.',
+        '+ Group them by kind.',
+        '```',
+        '',
+      ].join('\n'),
+    );
+    expect(toldDiffSince('no-such-tag', project)).toBeNull();
   });
 });
