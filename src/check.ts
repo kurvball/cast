@@ -3,6 +3,8 @@ import { isObject, type JsonValue } from './json.ts';
 import { lockStateOf, type Lock, type LockState } from './lock.ts';
 import { render, TARGETS } from './render.ts';
 import { sectionNames, sectionsOf, writeTold, type Role, type Told } from './role.ts';
+import { turnRole, turnsOf } from './turns.ts';
+import { turnFindings } from './check-turns.ts';
 
 export type Level = 'error' | 'warning';
 
@@ -15,6 +17,7 @@ export interface Finding {
   readonly end?: true;
   readonly description?: string;
   readonly example?: string;
+  readonly turn?: string;
   readonly target?: string;
 }
 
@@ -140,6 +143,7 @@ export function calledNames(text: string): string[] {
 }
 
 interface Seen {
+  readonly turn?: string;
   readonly example: string | null;
   readonly section: string | null;
   readonly end?: true;
@@ -153,19 +157,21 @@ function placeOf(where: Seen): string {
     : where.description !== undefined
       ? `The description of the tool "${where.description}"`
       : `The section "${where.section}"`;
-  return `${place}${where.example === null ? '' : ` (example "${where.example}")`}`;
+  const turn = where.turn === undefined ? '' : ` of the turn "${where.turn}"`;
+  return `${place}${turn}${where.example === null ? '' : ` (example "${where.example}")`}`;
 }
 
-function located(where: Seen): Pick<Finding, 'section' | 'end' | 'description' | 'example'> {
+function located(where: Seen): Pick<Finding, 'section' | 'end' | 'description' | 'example' | 'turn'> {
   return {
     ...(where.section === null ? {} : { section: where.section }),
     ...(where.end ? { end: true as const } : {}),
     ...(where.description === undefined ? {} : { description: where.description }),
     ...(where.example === null ? {} : { example: where.example }),
+    ...(where.turn === undefined ? {} : { turn: where.turn }),
   };
 }
 
-function seenIn(role: Role<unknown>): Seen[] {
+function toldSeen(role: Role<unknown>): Seen[] {
   const told: Seen[] =
     role.examples.length === 0
       ? sectionsOf(role.told).flatMap((section, i) =>
@@ -180,9 +186,22 @@ function seenIn(role: Role<unknown>): Seen[] {
             text: section.text,
           })),
         );
+  return told;
+}
+
+function seenIn(role: Role<unknown>): Seen[] {
+  const turns = turnsOf(role).flatMap(([name, each]) => {
+    const played = turnRole(role, name);
+    const own = each.end === undefined || each.end === '' || each.end === role.end ? [] : [each.end];
+    return [
+      ...toldSeen(played).map((seen) => ({ ...seen, turn: name })),
+      ...own.map((text) => ({ turn: name, example: null, section: null, end: true as const, text })),
+    ];
+  });
   return [
-    ...told,
+    ...toldSeen(role),
     ...(role.end === '' ? [] : [{ example: null, section: null, end: true as const, text: role.end }]),
+    ...turns,
     ...role.tools.map((tool) => ({
       example: null,
       section: null,
@@ -470,6 +489,7 @@ function findingsOf(
       says: `${parts.join(', and ')}, so a cached prefix or a system prompt would have to reorder the text.`,
     });
   }
+  findings.push(...turnFindings(role));
   const state = lockStateOf(lock, role);
   if (state === 'lowered') {
     add({

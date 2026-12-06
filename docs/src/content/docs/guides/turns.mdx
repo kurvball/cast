@@ -1,0 +1,112 @@
+---
+title: Render a later turn
+description: Render what a role is told after its first turn, such as a person's correction typed into the running conversation, or a fresh conversation seeded with the notes the agent left.
+type: guides
+sidebar:
+  order: 4
+---
+
+import { Code } from '@astrojs/starlight/components';
+import planner from '../../../../samples/guides/turns/roles/planner.ts?raw';
+import session from '../../../../samples/guides/turns/src/planner-session.ts?raw';
+import corrected from '../../../../samples/guides/turns/corrected.txt?raw';
+import correctedMessages from '../../../../samples/guides/turns/corrected-messages.json?raw';
+import nextPhase from '../../../../samples/guides/turns/next-phase.txt?raw';
+import checked from '../../../../samples/guides/turns/check.txt?raw';
+
+A role's `told` is what its agent hears first. Most agents hear more later: a person corrects them while they work, or
+the host starts a new conversation from the notes the last one left. A later turn keeps that text in the role too, so it
+is versioned, hashed and checked like the first.
+
+1. Give the role `turns`: a name for each kind of later turn, each made with `turn({ told })`. Add `fresh: true` to a
+   turn that starts a new conversation.
+2. Give each turn that has per-run or per-project sections its own `examples`.
+3. Render one with `renderTurn(role, name, input, target)`, or `rolecast render <role> --turn <name>`.
+4. Keep `toldLink(rendering)` with the run, as you do for the first turn: it names the turn.
+
+The following role is a made-up app's planner. A person can correct it mid-conversation, and each phase of the work
+starts a new conversation from its notes:
+
+<Code code={planner} lang="ts" title="roles/planner.ts" />
+
+## A turn that continues the conversation
+
+A turn without `fresh` is text the host sends into the conversation already running. It renders only that text: no
+system prompt, no tools and no options, since the conversation already has them.
+
+The following run renders the correction with its example:
+
+<Code
+  code={`$ pnpm exec rolecast render planner --turn corrected --target claude-code\n${corrected}`}
+  lang="console"
+  title="Terminal"
+/>
+
+Each target gives the text in the form its engine takes:
+
+| Target        | Field     | What the host does with it                                                        |
+| ------------- | --------- | --------------------------------------------------------------------------------- |
+| `claude-code` | `message` | types it into the running session                                                 |
+| `messages`    | `message` | appends the user message to the conversation's `messages`, then sends the request |
+| `agent-sdk`   | `prompt`  | passes it to `query()` with `resume` set to the session's id                      |
+| `fake`        | `message` | gives it to the fake engine's next turn                                           |
+
+The `messages` target renders the user message itself, so the following run with `--json` shows the whole rendering:
+
+<Code
+  code={`$ pnpm exec rolecast render planner --turn corrected --target messages --json\n${correctedMessages}`}
+  lang="console"
+  title="Terminal"
+/>
+
+- Its sections are the turn's own. `join` is the turn's, or the role's when the turn gives none.
+- `end` is the turn's own, and none when it gives none: the role's `end` closes the first message, not a later one.
+- A turn that writes nothing for an input refuses to render, since there is nothing to send.
+
+## A turn that starts fresh
+
+A turn with `fresh: true` starts a new conversation, so it renders as a first turn does: from the turn's own `told`,
+with the role's tools, contract, defaults and native options, in every target's first-turn form. The rendering adds
+`turn` after `role`.
+
+The following run renders the next phase from its example's notes:
+
+<Code
+  code={`$ pnpm exec rolecast render planner --turn next-phase --target claude-code\n${nextPhase}`}
+  lang="console"
+  title="Terminal"
+/>
+
+A fresh turn's `told` is the whole of what the new conversation hears, so repeat the sections it keeps. Build them once
+as constants, as `who`, `data` and `how` are above: the fixed text then stays the same, and so does a system prompt
+an engine caches.
+
+## In the host
+
+The following module starts the planner, corrects it in the same session, and starts the next phase fresh, through
+the Agent SDK:
+
+<Code code={session} lang="ts" title="src/planner-session.ts" />
+
+`renderTurn` type-checks the turn's name and its input: a name the role doesn't have, or the first turn's input given to
+`corrected`, doesn't compile. For a fresh turn it returns the target's first-turn rendering, and for a continuing one
+the target's turn rendering (`ClaudeCodeTurnRendering`, `MessagesTurnRendering`, `AgentSdkTurnRendering`,
+`FakeTurnRendering`).
+
+## What the hash, check and the gate see
+
+- **The role's hash** covers each turn: its text, `join`, `end`, `fresh`, and what each of its examples writes. A
+  changed turn changes the role's hash. A role with no turns keeps the hash it had.
+- **A turn rendering's hash** covers what it renders: for a continuing turn, the message or prompt it sends.
+- **`rolecast check`** reads each turn as it reads the role: a turn with per-run sections and no example, an example
+  that renders nowhere or differently twice, a tool its text names that the role doesn't have, outside text without a
+  rules section that says it is data (the role's or the turn's for a continuing turn, its own for a fresh one), and a
+  fresh turn's order. Each finding names its turn.
+- **The gate's told diff** shows each turn example whose text changed, under the turn's name.
+- **The `skill` target** refuses a turn: a skill is one file, with nothing after it.
+
+The following run checks the planner:
+
+<Code code={`$ pnpm exec rolecast check\n${checked}`} lang="console" title="Terminal" />
+
+`rolecast list --json` gives each role's turns, with whether each starts fresh and its examples' names.

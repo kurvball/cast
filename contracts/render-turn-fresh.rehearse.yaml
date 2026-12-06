@@ -1,0 +1,8 @@
+name: A later turn that starts fresh, as rolecast render --turn --json prints it
+describe: What a host reads to start a new conversation from the notes the last one left, in the Agent SDK's form. A field that changes here changes for every reader of render.schema.json.
+covers: ['src/command.ts', 'src/render.ts', 'src/role.ts', 'src/targets/agent-sdk.ts']
+contract: true
+run: cd contracts/turns && node ../../src/cli.ts render planner --turn next-phase --target agent-sdk --json > {{output}}/render.json && test -s {{output}}/render.json
+output:
+  file: render.json
+  layout: json

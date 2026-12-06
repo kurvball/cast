@@ -29,8 +29,16 @@ export {
   type Tool,
   type Write,
 } from './role.ts';
+export { turn, type Turn, type TurnInput, type Turns, type TurnSpec } from './turns.ts';
 export { defineConfig, type CastConfig } from './config.ts';
-export { render, TARGETS, type RenderOptions, type Rendering, type Target } from './render.ts';
+export { render, renderTurn, TARGETS, type RenderOptions, type Rendering, type Target } from './render.ts';
+export type {
+  AgentSdkTurnRendering,
+  ClaudeCodeTurnRendering,
+  FakeTurnRendering,
+  MessagesTurnRendering,
+  TurnRendering,
+} from './targets/turn.ts';
 export { toldLink, type ToldLink } from './told-link.ts';
 export type { MessagesOptions, MessagesRendering } from './targets/messages.ts';
 export type {

@@ -55,6 +55,7 @@ export interface AgentSdkRendering {
   readonly v: 1;
   readonly target: 'agent-sdk';
   readonly role: RoleRef;
+  readonly turn?: string;
   readonly hash: string;
   readonly sections: readonly SectionRef[];
   readonly prompt: string;

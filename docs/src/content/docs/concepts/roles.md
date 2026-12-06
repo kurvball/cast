@@ -65,3 +65,10 @@ writes. [Hashes and versions](/concepts/hashes/) says why.
 A section that carries text from outside, such as a user's message or a web page, says so with `{ outside: true }`,
 and a rules section that tells the agent such text is data says `{ outsideIsData: true }`. `check` warns about a
 role with the first and not the second.
+
+## Later turns
+
+`told` is what the agent hears first. A role's `turns` name what it may hear later, each a `turn({ told })` with its
+own examples: text a person or the host sends into the running conversation, or, with `fresh: true`, the whole of what
+a new conversation hears, such as one started from the notes the last one left. The role's hash covers every turn.
+[Render a later turn](/guides/turns/) shows both.

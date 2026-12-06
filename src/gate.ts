@@ -5,6 +5,7 @@ import { announcementsSince, changesetsAt, type Announcements } from './announce
 import { findConfigIn, loadProject, type Project } from './config.ts';
 import { CastError } from './errors.ts';
 import { joined, writeTold, type Role } from './role.ts';
+import { turnRole, turnsOf } from './turns.ts';
 
 const DIFF_CELLS_MOST = 4_000_000;
 export const NO_EXAMPLE = '';
@@ -16,9 +17,11 @@ export interface Told {
   readonly hash: string;
   readonly file: string;
   readonly examples: ReadonlyMap<string, string>;
+  readonly turns?: ReadonlyMap<string, ReadonlyMap<string, string>>;
 }
 
 export interface ExampleChange {
+  readonly turn?: string;
   readonly name: string;
   readonly before: string;
   readonly after: string;
@@ -53,24 +56,51 @@ export function repositoryRoot(cwd: string): string | null {
   }
 }
 
-export function toldOf(role: Role<unknown>, file: string): Told {
+function examplesOf(played: Role<unknown>): Map<string, string> {
   const examples = new Map<string, string>();
   const written = (input: unknown) => {
-    const writing = writeTold(role, input);
+    const writing = writeTold(played, input);
     return `${joined(
       writing.items.map((item) => item.text),
-      role.join,
-    )}${role.end}`;
+      played.join,
+    )}${played.end}`;
   };
-  if (role.examples.length === 0) {
+  if (played.examples.length === 0) {
     try {
       examples.set(NO_EXAMPLE, written(undefined));
     } catch {
       examples.set(NO_EXAMPLE, '');
     }
   }
-  for (const example of role.examples) examples.set(example.name, written(example.input));
-  return { id: role.id, version: role.version, hash: role.hash, file, examples };
+  for (const example of played.examples) examples.set(example.name, written(example.input));
+  return examples;
+}
+
+export function toldOf(role: Role<unknown>, file: string): Told {
+  const examples = examplesOf(role);
+  const named = turnsOf(role);
+  return {
+    id: role.id,
+    version: role.version,
+    hash: role.hash,
+    file,
+    examples,
+    ...(named.length === 0
+      ? {}
+      : { turns: new Map(named.map(([name]) => [name, examplesOf(turnRole(role, name))])) }),
+  };
+}
+
+function differing(
+  was: ReadonlyMap<string, string>,
+  now: ReadonlyMap<string, string>,
+  turn?: string,
+): ExampleChange[] {
+  return [...new Set([...was.keys(), ...now.keys()])].flatMap((name) => {
+    const before = was.get(name) ?? '';
+    const after = now.get(name) ?? '';
+    return before === after ? [] : [{ ...(turn === undefined ? {} : { turn }), name, before, after }];
+  });
 }
 
 const alive = (pid: number): boolean => {
@@ -251,12 +281,14 @@ export function changesOf(head: readonly Told[], base: readonly Told[]): RoleCha
       continue;
     }
     if (was.hash === told.hash) continue;
-    const names = [...new Set([...was.examples.keys(), ...told.examples.keys()])];
-    const examples = names.flatMap((name) => {
-      const a = was.examples.get(name) ?? '';
-      const b = told.examples.get(name) ?? '';
-      return a === b ? [] : [{ name, before: a, after: b }];
-    });
+    const none = new Map<string, ReadonlyMap<string, string>>();
+    const [wasTurns, nowTurns] = [was.turns ?? none, told.turns ?? none];
+    const examples = [
+      ...differing(was.examples, told.examples),
+      ...[...new Set([...wasTurns.keys(), ...nowTurns.keys()])].flatMap((turn) =>
+        differing(wasTurns.get(turn) ?? new Map(), nowTurns.get(turn) ?? new Map(), turn),
+      ),
+    ];
     changes.push({
       id: told.id,
       file: told.file,

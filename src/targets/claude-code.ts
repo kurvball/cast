@@ -23,6 +23,7 @@ export interface ClaudeCodeRendering {
   readonly v: 1;
   readonly target: 'claude-code';
   readonly role: RoleRef;
+  readonly turn?: string;
   readonly hash: string;
   readonly sections: readonly SectionRef[];
   readonly firstMessage: string;

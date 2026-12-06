@@ -17,8 +17,14 @@
     "role": {
       "$ref": "common.schema.json#/$defs/roleRef"
     },
+    "turn": {
+      "description": "The role's later turn this renders, when it is one: a fresh turn renders as a first turn does, and a turn that continues the conversation renders only what it sends (message, or prompt for agent-sdk).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "x-added-in": "unreleased"
+    },
     "hash": {
-      "description": "The hash of what the engine gets. messages: the SHA-256 of the body's exact JSON bytes. claude-code: the first message, the system prompt, the model, effort and tool settings, not the per-launch file names. fake: the text, tools, contract, model and effort. agent-sdk: the prompt, the system prompt, the model, effort and tool settings, not the launch's settings path, servers or folders. skill: the SHA-256 of the SKILL.md's exact bytes, as sha256sum gives it.",
+      "description": "The hash of what the engine gets. messages: the SHA-256 of the body's exact JSON bytes. claude-code: the first message, the system prompt, the model, effort and tool settings, not the per-launch file names. fake: the text, tools, contract, model and effort. agent-sdk: the prompt, the system prompt, the model, effort and tool settings, not the launch's settings path, servers or folders. skill: the SHA-256 of the SKILL.md's exact bytes, as sha256sum gives it. A turn that continues the conversation: the SHA-256 of the message's exact JSON bytes for messages, and otherwise the hash of the message or prompt.",
       "$ref": "common.schema.json#/$defs/hash"
     },
     "sections": {
@@ -104,7 +110,7 @@
       "x-added-in": "0.3.0"
     },
     "prompt": {
-      "description": "agent-sdk: the first user message, query()'s prompt.",
+      "description": "agent-sdk: the first user message, query()'s prompt; for a turn that continues the conversation, the next user message.",
       "type": "string",
       "x-added-in": "1.2.0"
     },
@@ -199,6 +205,19 @@
       "description": "skill: the SKILL.md, exactly: a frontmatter with name and description, a blank line, then what the role tells its agent.",
       "type": "string",
       "x-added-in": "1.7.0"
+    },
+    "message": {
+      "description": "A turn that continues the conversation: for claude-code and fake, the text to send into the running session; for messages, the user message to add to the conversation's messages.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "required": ["content", "role"]
+        }
+      ],
+      "x-added-in": "unreleased"
     }
   },
   "allOf": [
@@ -208,6 +227,9 @@
           "target": {
             "const": "messages"
           }
+        },
+        "not": {
+          "required": ["message"]
         }
       },
       "then": {
@@ -220,6 +242,9 @@
           "target": {
             "const": "claude-code"
           }
+        },
+        "not": {
+          "required": ["message"]
         }
       },
       "then": {
@@ -232,6 +257,9 @@
           "target": {
             "const": "fake"
           }
+        },
+        "not": {
+          "required": ["message"]
         }
       },
       "then": {
@@ -248,6 +276,14 @@
       },
       "then": {
         "required": ["name", "description", "skill"]
+      }
+    },
+    {
+      "if": {
+        "required": ["message"]
+      },
+      "then": {
+        "required": ["turn"]
       }
     }
   ]

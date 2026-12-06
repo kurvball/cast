@@ -46,11 +46,16 @@ export const TOOLS: readonly Tool[] = [
   {
     name: 'render',
     description:
-      'Renders a role for one engine, and sends nothing: the first message and arguments for claude-code, the prompt and query() options for agent-sdk, the request and body for messages, the text and tools for fake, the SKILL.md for skill. Answers with render.schema.json.',
+      'Renders a role for one engine, and sends nothing: the first message and arguments for claude-code, the prompt and query() options for agent-sdk, the request and body for messages, the text and tools for fake, the SKILL.md for skill. With turn, that later turn of the role: one that continues the conversation gives only its message, or its prompt for agent-sdk. Answers with render.schema.json.',
     schema: 'render',
     args: {
       role: { kind: 'string', description: "The role's id." },
       target: { kind: 'target', description: 'The engine to render for.' },
+      turn: {
+        kind: 'string',
+        description:
+          "The name of the role's later turn to render; example then names one of that turn's examples.",
+      },
       input: {
         kind: 'string',
         description:
@@ -65,6 +70,7 @@ export const TOOLS: readonly Tool[] = [
       'render',
       text(args, 'role')!,
       `--target=${text(args, 'target')!}`,
+      ...optional('--turn', text(args, 'turn')),
       ...optional('--input', text(args, 'input')),
       ...optional('--example', text(args, 'example')),
     ],

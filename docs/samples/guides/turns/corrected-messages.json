@@ -1,0 +1,34 @@
+{
+  "v": 1,
+  "target": "messages",
+  "role": {
+    "id": "planner",
+    "version": 1,
+    "hash": "91867a983c925d50eb92057a8850d5be3a5b994d50777917db47dcc875fb5e90"
+  },
+  "turn": "corrected",
+  "hash": "64a1bde3b0be2ff2b44f5b1f89db9c02132220d2652a4ac958b39adff13bc7a8",
+  "sections": [
+    {
+      "name": "protocol.1",
+      "part": "protocol",
+      "stability": "fixed",
+      "hash": "9770b4d90ae5dbd2a601b9c5281a32e1da4d10cf5acbea9a7e306d436eeeecc0"
+    },
+    {
+      "name": "task.1",
+      "part": "task",
+      "stability": "run",
+      "hash": "4f83b9d8460c04c14f320576f6d09517c09b8468509f3dc9b77df8a1b6ecea0e"
+    }
+  ],
+  "message": {
+    "content": [
+      {
+        "text": "The person corrected you. Change course, say so in one line, then go on.\n\n> Keep it to the settings page for now.",
+        "type": "text"
+      }
+    ],
+    "role": "user"
+  }
+}

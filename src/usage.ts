@@ -55,8 +55,8 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     name: 'render',
     synopsis:
-      'rolecast render <role> --target <claude-code|messages|fake|agent-sdk|skill> [--input <file> | --example <name>] [--json]',
-    says: 'Renders a role for one engine, and sends nothing. Without --json it prints the first message for claude-code, the prompt for agent-sdk, the request body for messages, and the SKILL.md for skill.',
+      'rolecast render <role> --target <claude-code|messages|fake|agent-sdk|skill> [--turn <name>] [--input <file> | --example <name>] [--json]',
+    says: 'Renders a role for one engine, and sends nothing. Without --json it prints the first message for claude-code, the prompt for agent-sdk, the request body for messages, and the SKILL.md for skill. With --turn it renders that later turn: a turn that continues the conversation prints only the message to send.',
     exits: '0, or 2 when the role, the input or the options are wrong.',
     since: '0.2.0',
     options: [
@@ -72,6 +72,12 @@ export const COMMANDS: readonly CommandSpec[] = [
           { value: 'agent-sdk', since: '1.2.0' },
           { value: 'skill', since: '1.7.0' },
         ],
+      },
+      {
+        flag: '--turn',
+        value: '<name>',
+        says: "Renders the role's later turn by that name, with the turn's own examples for --example.",
+        since: 'unreleased',
       },
       ...INPUT_OPTIONS,
       JSON_OPTION,
