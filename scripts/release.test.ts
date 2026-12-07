@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { changelogSection, tidyChangelog } from './changelog.ts';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,6 +11,7 @@ import {
   publishesTrusted,
   recordRelease,
   releasable,
+  run,
   toldDiffSince,
 } from './release.ts';
 
@@ -294,6 +295,41 @@ describe('the npm publish', () => {
     expect(publishesTrusted('11.5.0')).toBe(false);
     expect(publishesTrusted('11.3.0')).toBe(false);
     expect(publishesTrusted('10.9.2')).toBe(false);
+  });
+});
+
+describe('a command the release runs', () => {
+  const said = [
+    '-e',
+    "process.stderr.write('npm notice Publishing to the registry\\n'); process.stdout.write('+ @acme/pkg@1.0.0\\n')",
+  ];
+
+  function heard(quiet: boolean) {
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      const returned = run(process.execPath, said, { quiet });
+      return {
+        returned,
+        out: out.mock.calls.map(([text]) => text),
+        err: err.mock.calls.map(([text]) => text),
+      };
+    } finally {
+      out.mockRestore();
+      err.mockRestore();
+    }
+  }
+
+  it('shows what it said on stderr too, where npm says its notices, and returns its stdout', () => {
+    expect(heard(false)).toEqual({
+      returned: '+ @acme/pkg@1.0.0',
+      out: ['+ @acme/pkg@1.0.0\n'],
+      err: ['npm notice Publishing to the registry\n'],
+    });
+  });
+
+  it('shows nothing of a quiet one', () => {
+    expect(heard(true)).toEqual({ returned: '+ @acme/pkg@1.0.0', out: [], err: [] });
   });
 });
 

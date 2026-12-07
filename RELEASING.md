@@ -216,6 +216,9 @@ public, the package's owner on npmjs.com:
    package's **Settings › Publishing access**, "Require two-factor authentication and disallow tokens" then refuses
    any token, and trusted publishing still works.
 
+The release log shows what npm says as it publishes, its notices included: the registry and dist-tag it publishes to,
+and the link to the provenance statement in the transparency log.
+
 Each later release publishes on its own. A release from `main` publishes under the dist-tag `latest`; one from a
 `release/*` branch under `release-<major>.x`. A user installs it with `pnpm add -D @kurvball/cast`, pins a version
 with `@kurvball/cast@1.9.0`, or a line with `@kurvball/cast@^1`, and checks where it came from with
