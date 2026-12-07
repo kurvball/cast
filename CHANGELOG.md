@@ -3,6 +3,14 @@
 Every version of Cast, newest first. Each section lists what users of the library and of `rolecast` will notice;
 [RELEASING.md](RELEASING.md) says how a version is made.
 
+## 1.8.2
+
+_Released 2026-12-07._
+
+### Patch Changes
+
+- The release log shows what npm says as it publishes, such as the link to each version's provenance statement. Nothing in the package changes.
+
 ## 1.8.1
 
 _Released 2026-12-06._
